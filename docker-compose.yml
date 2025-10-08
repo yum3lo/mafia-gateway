@@ -17,13 +17,3 @@ services:
       TOWN_SERVICE_URL: ${TOWN_SERVICE_URL}
       TASK_SERVICE_URL: ${TASK_SERVICE_URL}
       VOTING_SERVICE_URL: ${VOTING_SERVICE_URL}
-    depends_on:
-      - user_management_service
-      - game_service
-      - communication_service
-      - shop-service
-      - roleplay-service
-      - character-service
-      - town-service
-      - task-service
-      - voting-service
