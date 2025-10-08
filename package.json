@@ -1,0 +1,30 @@
+{
+  "name": "mafia-gateway",
+  "version": "1.0.0",
+  "description": "API Gateway for Mafia Town Platform",
+  "homepage": "https://github.com/yum3lo/mafia-gateway#readme",
+  "bugs": {
+    "url": "https://github.com/yum3lo/mafia-gateway/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yum3lo/mafia-gateway.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "node-fetch": "^3.3.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}
