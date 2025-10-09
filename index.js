@@ -1,8 +1,14 @@
 import express from "express";
 import cors from "cors";
-import "dotenv/config.js";
-import userManagementRoutes from './routes/userManagementRoutes.js'
-import gameRoutes from './routes/gameRoutes.js'
+import "dotenv/config";
+import http from "http";
+import { Server as IOServer } from "socket.io";
+import { io as ClientIO } from "socket.io-client";
+
+import rumorsRoutes from "./routes/rumorsRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
+import userManagementRoutes from "./routes/userManagementRoutes.js";
+import gameRoutes from "./routes/gameRoutes.js";
 
 const app = express();
 app.use(cors());
@@ -19,19 +25,85 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", service: "gateway" });
 });
 
-// mount routes
 app.use("/", userManagementRoutes);
 app.use("/", gameRoutes);
+app.use(rumorsRoutes);
+app.use(chatRoutes);
 
 app.use((req, res) => {
-  res.status(404).json({ 
-    status: "error", 
-    message: "Route not found" 
+  res.status(404).json({
+    status: "error",
+    message: "Route not found",
   });
 });
 
-app.listen(port, () => {
+// ---- Socket.IO proxying ----
+const server = http.createServer(app);
+const io = new IOServer(server, {
+  path: "/socket.io",
+});
+
+const COMM_BASE = process.env.COMMUNICATION_SERVICE_URL;
+
+io.on("connection", (socket) => {
+  console.log(
+    `[Gateway] socket connected: ${socket.id}, query=${JSON.stringify(
+      socket.handshake.query
+    )}`
+  );
+
+  if (!COMM_BASE) {
+    console.warn(
+      "[Gateway] COMMUNICATION_SERVICE_URL not set, disconnecting socket"
+    );
+    socket.disconnect(true);
+    return;
+  }
+
+  const qs = new URLSearchParams(socket.handshake.query).toString();
+  const target = `${COMM_BASE.replace(/\/$/, "")}/socket.io/?${qs}`;
+
+  const remote = ClientIO(COMM_BASE, {
+    path: "/socket.io",
+    query: socket.handshake.query,
+    transports: ["websocket", "polling"],
+  });
+
+  socket.onAny((event, ...args) => {
+    remote.emit(event, ...args);
+  });
+
+  remote.onAny((event, ...args) => {
+    socket.emit(event, ...args);
+  });
+
+  const cleanup = () => {
+    try {
+      remote.disconnect();
+    } catch (e) {}
+  };
+
+  socket.on("disconnect", (reason) => {
+    console.log(`[Gateway] local socket disconnected ${socket.id}: ${reason}`);
+    cleanup();
+  });
+
+  remote.on("disconnect", (reason) => {
+    console.log(
+      `[Gateway] remote socket disconnected for ${socket.id}: ${reason}`
+    );
+    socket.disconnect(true);
+  });
+});
+
+server.listen(port, () => {
   console.log(`[Gateway] Running on http://localhost:${port}`);
-  console.log(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
+  console.log(`[Gateway] COMMUNICATION_SERVICE_URL: ${COMM_BASE}`);
+  console.log(
+    `[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`
+  );
   console.log(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
+  console.log(
+    `[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`
+  );
 });
