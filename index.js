@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import "dotenv/config.js";
 import userManagementRoutes from './routes/userManagementRoutes.js'
+import gameRoutes from './routes/gameRoutes.js'
 
 const app = express();
 app.use(cors());
@@ -20,6 +21,7 @@ app.get("/health", (req, res) => {
 
 // mount routes
 app.use("/", userManagementRoutes);
+app.use("/", gameRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ 
@@ -31,4 +33,5 @@ app.use((req, res) => {
 app.listen(port, () => {
   console.log(`[Gateway] Running on http://localhost:${port}`);
   console.log(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
+  console.log(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
 });
