@@ -5,4 +5,4 @@ RUN npm install --only=production
 COPY . .
 
 EXPOSE 3000
-CMD ["node", "index.js"]
+CMD ["npm", "start"]
