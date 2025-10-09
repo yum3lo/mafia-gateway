@@ -1,22 +1,8 @@
 import express from "express";
-import fetch from "node-fetch";
+import { proxyRequest } from "../utils/proxyRequest.js";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
-
-async function proxyRequest(res, targetUrl, options = {}) {
-  try {
-    const response = await fetch(targetUrl, options);
-    const data = await response.json();
-    res.status(response.status).json(data);
-  } catch (error) {
-    console.error("[Gateway] Error forwarding to user service:", error);
-    res.status(503).json({
-      status: "error",
-      message: "User service unavailable",
-    });
-  }
-}
 
 // auth
 router.post("/auth/register", (req, res) =>
