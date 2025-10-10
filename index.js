@@ -11,6 +11,8 @@ import userManagementRoutes from "./routes/userManagementRoutes.js";
 import gameRoutes from "./routes/gameRoutes.js";
 import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
+import roleplayRoutes from "./routes/roleplayRoutes.js";
+import shopRoutes from "./routes/shopRoutes.js";
 
 const app = express();
 app.use(cors());
@@ -33,6 +35,8 @@ app.use("/", characterRoutes);
 app.use("/", townRoutes);
 app.use(rumorsRoutes);
 app.use(chatRoutes);
+app.use("/", roleplayRoutes);
+app.use("/", shopRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -112,4 +116,6 @@ server.listen(port, () => {
   );
   console.log(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   console.log(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
+  console.log(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
+  console.log(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
 });
