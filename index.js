@@ -9,6 +9,8 @@ import rumorsRoutes from "./routes/rumorsRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import userManagementRoutes from "./routes/userManagementRoutes.js";
 import gameRoutes from "./routes/gameRoutes.js";
+import characterRoutes from "./routes/characterRoutes.js";
+import townRoutes from "./routes/townRoutes.js";
 
 const app = express();
 app.use(cors());
@@ -27,6 +29,8 @@ app.get("/health", (req, res) => {
 
 app.use("/", userManagementRoutes);
 app.use("/", gameRoutes);
+app.use("/", characterRoutes);
+app.use("/", townRoutes);
 app.use(rumorsRoutes);
 app.use(chatRoutes);
 
@@ -80,7 +84,7 @@ io.on("connection", (socket) => {
   const cleanup = () => {
     try {
       remote.disconnect();
-    } catch (e) {}
+    } catch (e) { }
   };
 
   socket.on("disconnect", (reason) => {
@@ -106,4 +110,6 @@ server.listen(port, () => {
   console.log(
     `[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`
   );
+  console.log(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
+  console.log(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
 });
