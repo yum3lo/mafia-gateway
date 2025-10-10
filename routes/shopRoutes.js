@@ -10,11 +10,6 @@ router.get("/items", (req, res) =>
   proxyRequest(res, `${SHOP_SERVICE_URL}/items`)
 );
 
-// Get a single item
-router.get("/items/:itemId", (req, res) =>
-  proxyRequest(res, `${SHOP_SERVICE_URL}/items/${req.params.itemId}`)
-);
-
 // Create item
 router.post("/items", (req, res) =>
   proxyRequest(res, `${SHOP_SERVICE_URL}/items`, {
@@ -42,9 +37,9 @@ router.delete("/items/:itemId", (req, res) =>
 
 // --- Marketplace ---
 // Get shop items based on day and player roles
-router.get("/marketplace", (req, res) =>
+router.post("/marketplace", (req, res) =>
   proxyRequest(res, `${SHOP_SERVICE_URL}/marketplace`, {
-    method: "GET",
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req.body),
   })
