@@ -13,6 +13,8 @@ import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
 import roleplayRoutes from "./routes/roleplayRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js"
+import votingRoutes from "./routes/votingRoutes.js";
 
 const app = express();
 app.use(cors());
@@ -37,6 +39,8 @@ app.use(rumorsRoutes);
 app.use(chatRoutes);
 app.use("/", roleplayRoutes);
 app.use("/", shopRoutes);
+app.use("/", taskRoutes)
+app.use("/", votingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
