@@ -19,3 +19,9 @@ services:
       TOWN_SERVICE_URL: ${TOWN_SERVICE_URL}
       TASK_SERVICE_URL: ${TASK_SERVICE_URL}
       VOTING_SERVICE_URL: ${VOTING_SERVICE_URL}
+    networks:
+      - mafia_network
+
+networks:
+  mafia_network:
+    external: true

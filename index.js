@@ -14,6 +14,8 @@ import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
 import roleplayRoutes from "./routes/roleplayRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js"
+import votingRoutes from "./routes/votingRoutes.js";
 
 const app = express();
 app.use(cors());
@@ -39,6 +41,8 @@ app.use("/rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
 app.use("/roleplay", authorize, roleplayRoutes);
 app.use("/shop", authorize, shopRoutes);
+app.use("/task", authorize, taskRoutes)
+app.use("/voting", authorize, votingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -109,15 +113,13 @@ io.on("connection", (socket) => {
 server.listen(port, () => {
   console.log(`[Gateway] Running on http://localhost:${port}`);
   console.log(`[Gateway] COMMUNICATION_SERVICE_URL: ${COMM_BASE}`);
-  console.log(
-    `[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`
-  );
+  console.log(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
   console.log(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
-  console.log(
-    `[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`
-  );
+  console.log(`[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}` );
   console.log(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   console.log(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
   console.log(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
   console.log(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
+  console.log(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
+  console.log(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
 });
