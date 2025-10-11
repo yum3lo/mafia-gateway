@@ -113,15 +113,13 @@ io.on("connection", (socket) => {
 server.listen(port, () => {
   console.log(`[Gateway] Running on http://localhost:${port}`);
   console.log(`[Gateway] COMMUNICATION_SERVICE_URL: ${COMM_BASE}`);
-  console.log(
-    `[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`
-  );
+  console.log(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
   console.log(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
-  console.log(
-    `[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`
-  );
+  console.log(`[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}` );
   console.log(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   console.log(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
   console.log(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
   console.log(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
+  console.log(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
+  console.log(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
 });
