@@ -5,6 +5,7 @@ import http from "http";
 import { Server as IOServer } from "socket.io";
 import { io as ClientIO } from "socket.io-client";
 
+import { authorize } from "./middleware/authorize.js";
 import rumorsRoutes from "./routes/rumorsRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import userManagementRoutes from "./routes/userManagementRoutes.js";
@@ -31,16 +32,17 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", service: "gateway" });
 });
 
-app.use("/", userManagementRoutes);
-app.use("/", gameRoutes);
-app.use("/", characterRoutes);
-app.use("/", townRoutes);
-app.use(rumorsRoutes);
-app.use(chatRoutes);
-app.use("/", roleplayRoutes);
-app.use("/", shopRoutes);
-app.use("/", taskRoutes)
-app.use("/", votingRoutes);
+app.use("/", userManagementRoutes); // register/login/validate
+
+app.use("/game", authorize, gameRoutes);
+app.use("/character", authorize, characterRoutes);
+app.use("/town", authorize, townRoutes);
+app.use("/rumors", authorize, rumorsRoutes);
+app.use("/chat", authorize, chatRoutes);
+app.use("/roleplay", authorize, roleplayRoutes);
+app.use("/shop", authorize, shopRoutes);
+app.use("/task", taskRoutes)
+app.use("/voting", votingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

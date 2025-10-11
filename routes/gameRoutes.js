@@ -5,7 +5,7 @@ const router = express.Router();
 const GAME_SERVICE_URL = process.env.GAME_SERVICE_URL;
 
 // game control
-router.post("/games/create", (req, res) =>
+router.post("/create", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -13,11 +13,11 @@ router.post("/games/create", (req, res) =>
   })
 );
 
-router.get("/games/:id", (req, res) =>
+router.get("/:id", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`)
 );
 
-router.post("/games/join", (req, res) =>
+router.post("/join", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/join`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -25,7 +25,7 @@ router.post("/games/join", (req, res) =>
   })
 );
 
-router.post("/games/:id/leave", (req, res) =>
+router.post("/:id/leave", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/leave`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -33,7 +33,7 @@ router.post("/games/:id/leave", (req, res) =>
   })
 );
 
-router.post("/games/:id/start", (req, res) =>
+router.post("/:id/start", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,7 +41,7 @@ router.post("/games/:id/start", (req, res) =>
   })
 );
 
-router.patch("/games/:id/end", (req, res) =>
+router.patch("/:id/end", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/end`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -49,14 +49,14 @@ router.patch("/games/:id/end", (req, res) =>
   })
 );
 
-router.delete("/games/:id", (req, res) =>
+router.delete("/:id", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`, {
     method: "DELETE",
   })
 );
 
 // phase
-router.patch("/games/:id/phase", (req, res) =>
+router.patch("/:id/phase", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/phase`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -64,12 +64,12 @@ router.patch("/games/:id/phase", (req, res) =>
   })
 );
 
-router.get("/games/:id/phase", (req, res) =>
+router.get("/:id/phase", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/phase`)
 );
 
 // broadcast event
-router.post("/games/:id/broadcast", (req, res) =>
+router.post("/:id/broadcast", (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/broadcast`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -78,14 +78,14 @@ router.post("/games/:id/broadcast", (req, res) =>
 );
 
 // player
-router.get("/games/:gameId/players/:userId", (req, res) =>
+router.get("/:gameId/players/:userId", (req, res) =>
   proxyRequest(
     res,
     `${GAME_SERVICE_URL}/games/${req.params.gameId}/players/${req.params.userId}`
   )
 );
 
-router.patch("/games/:gameId/players/:userId/status", (req, res) =>
+router.patch("/:gameId/players/:userId/status", (req, res) =>
   proxyRequest(
     res,
     `${GAME_SERVICE_URL}/games/${req.params.gameId}/players/${req.params.userId}/status`,

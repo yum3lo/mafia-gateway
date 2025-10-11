@@ -1,10 +1,11 @@
 import express from "express";
 import { proxyRequest } from "../utils/proxyRequest.js";
+import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
 
-// auth
+// unprotected routes
 router.post("/auth/register", (req, res) =>
   proxyRequest(res, `${USER_MANAGEMENT_URL}/auth/register`, {
     method: "POST",
@@ -29,7 +30,9 @@ router.post("/auth/validate", (req, res) =>
   })
 );
 
-// users
+// protected routes
+router.use(authorize);
+
 router.get("/users/:id", (req, res) =>
   proxyRequest(res, `${USER_MANAGEMENT_URL}/users/${req.params.id}`)
 );
@@ -66,7 +69,6 @@ router.post("/users/bulk", (req, res) =>
   })
 );
 
-// internal
 router.post("/internal/users/bulk", (req, res) =>
   proxyRequest(res, `${USER_MANAGEMENT_URL}/users/bulk`, {
     method: "POST",
