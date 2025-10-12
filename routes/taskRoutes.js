@@ -3,86 +3,73 @@ import { proxyRequest } from "../utils/proxyRequest.js";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 const router = express.Router();
-const TASK_SERVICE_URL = process.env.TASK_SERVICE_URL;
+const TASK_SERVICE_URL = (process.env.TASK_SERVICE_URL || "").replace(/\/$/, "");
 
 const jsonHeaders = (extra = {}) => ({
   "Content-Type": "application/json",
-  "Host": "localhost",
   ...extra,
 });
 
-// List & Create tasks
-router.get("/tasks", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
-);
-
-router.post("/tasks", (req, res) =>
+router.post("/", (req, res) =>
   proxyRequest(res, `${TASK_SERVICE_URL}/tasks`, {
     method: "POST",
     headers: jsonHeaders(),
-    body: JSON.stringify(req.body),
+    body: JSON.stringify(req.body || {}),
   })
 );
 
-router.get("/tasks/available", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/available${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
+router.get("/", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks${req._parsedUrl?.search || ""}`)
 );
 
-router.get("/tasks/status-summary", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/status-summary${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
+router.get("/available", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/available${req._parsedUrl?.search || ""}`)
 );
 
-// Task detail (retrieve, update, delete)
-router.get("/tasks/:taskId", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
+router.get("/status-summary", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/status${req._parsedUrl?.search || ""}`)
 );
 
-router.put("/tasks/:taskId", (req, res) =>
+router.get("/:taskId", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}${req._parsedUrl?.search || ""}`)
+);
+
+router.put("/:taskId", (req, res) =>
   proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}`, {
     method: "PUT",
     headers: jsonHeaders(),
-    body: JSON.stringify(req.body),
+    body: JSON.stringify(req.body || {}),
   })
 );
 
-router.delete("/tasks/:taskId", (req, res) =>
+router.delete("/:taskId", (req, res) =>
   proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}`, {
     method: "DELETE",
     headers: jsonHeaders(),
   })
 );
 
-router.post("/tasks/assignments", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/assignments`, {
+router.post("/assign", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/assign`, {
     method: "POST",
     headers: jsonHeaders(),
-    body: JSON.stringify(req.body),
+    body: JSON.stringify(req.body || {}),
   })
 );
 
-router.delete("/tasks/assignments", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/assignments`, {
+router.delete("/assign", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/assign`, {
     method: "DELETE",
     headers: jsonHeaders(),
-    body: JSON.stringify(req.body),
+    body: JSON.stringify(req.body || {}),
   })
 );
 
-router.get("/tasks/:taskId/assignments", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/assignments${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
+router.get("/:taskId/assignments", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/assignments${req._parsedUrl?.search || ""}`)
 );
 
-router.patch("/tasks/:taskId/status", (req, res) =>
+router.patch("/:taskId/status", (req, res) =>
   proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/status`, {
     method: "PATCH",
     headers: jsonHeaders(),
@@ -90,7 +77,7 @@ router.patch("/tasks/:taskId/status", (req, res) =>
   })
 );
 
-router.post("/tasks/:taskId/complete", (req, res) =>
+router.post("/:taskId/complete", (req, res) =>
   proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/complete`, {
     method: "POST",
     headers: jsonHeaders(),
@@ -98,20 +85,16 @@ router.post("/tasks/:taskId/complete", (req, res) =>
   })
 );
 
-router.get("/tasks/:taskId/completions", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/completions${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
+router.get("/:taskId/completions", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/completions${req._parsedUrl?.search || ""}`)
 );
 
-router.get("/tasks/:taskId/candidates", (req, res) =>
-  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/candidates${req._parsedUrl?.search || ""}`, {
-    headers: jsonHeaders(),
-  })
+router.get("/:taskId/candidates", (req, res) =>
+  proxyRequest(res, `${TASK_SERVICE_URL}/tasks/${req.params.taskId}/candidates${req._parsedUrl?.search || ""}`)
 );
 
 router.use(
-  "/tasks/:taskId/stream",
+  "/:taskId/stream",
   createProxyMiddleware({
     target: TASK_SERVICE_URL,
     changeOrigin: true,

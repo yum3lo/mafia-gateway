@@ -41,7 +41,7 @@ app.use("/rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
 app.use("/roleplay", authorize, roleplayRoutes);
 app.use("/shop", authorize, shopRoutes);
-app.use("/task", authorize, taskRoutes)
+app.use("/tasks", authorize, taskRoutes)
 app.use("/voting", authorize, votingRoutes);
 
 app.use((req, res) => {
