@@ -1,9 +1,13 @@
 import express from "express";
 import axios from "axios";
+import "dotenv/config";
 
 const router = express.Router();
 
-router.use(/^\/(?:rumors|player-rumors)(?:\/.*)?/, async (req, res) => {
+router.all(/.*/, async (req, res) => {
+  const start = Date.now();
+  console.log(`[Gateway] ${req.method} ${req.originalUrl} - START`);
+
   const base = process.env.RUMORS_SERVICE_URL;
   if (!base) {
     console.error("[Gateway] RUMORS_SERVICE_URL is not configured");
@@ -14,21 +18,27 @@ router.use(/^\/(?:rumors|player-rumors)(?:\/.*)?/, async (req, res) => {
   }
 
   try {
-    let forwardedPath = req.originalUrl;
-    if (forwardedPath.startsWith("/player-rumors")) {
-      forwardedPath = forwardedPath.replace(/^\/player-rumors/, "/rumors");
-    }
-
+    const subPath = req.url;
+    let forwardedPath = "/rumors" + subPath;
     const url = base + forwardedPath;
+
+    console.log(
+      `[Gateway] Forwarding: ${req.method} ${req.originalUrl} -> ${url} (${
+        Date.now() - start
+      }ms)`
+    );
 
     const headers = { ...req.headers };
     delete headers.host;
+    delete headers["content-length"];
 
+    const axiosStart = Date.now();
     const axiosConfig = {
       method: req.method,
       url,
       headers,
       validateStatus: () => true,
+      timeout: 10000,
     };
 
     if (
@@ -37,16 +47,34 @@ router.use(/^\/(?:rumors|player-rumors)(?:\/.*)?/, async (req, res) => {
       req.method !== "DELETE"
     ) {
       axiosConfig.data = req.body;
+      console.log(
+        `[Gateway] Sending body:`,
+        JSON.stringify(req.body).length,
+        "bytes"
+      );
+      console.log(`[Gateway] Body:`, JSON.stringify(req.body));
     }
 
+    console.log(`[Gateway] Making axios request...`);
     const response = await axios(axiosConfig);
-    // Proxy status and body
+    console.log(
+      `[Gateway] Upstream responded: ${response.status} (${
+        Date.now() - axiosStart
+      }ms)`
+    );
+
     res.status(response.status).send(response.data);
+    console.log(`[Gateway] Total time: ${Date.now() - start}ms`);
   } catch (error) {
     console.error(
-      "[Gateway] Error forwarding to rumors service:",
+      `[Gateway] Error after ${Date.now() - start}ms:`,
       error.message || error
     );
+    if (error.code === "ECONNABORTED") {
+      return res
+        .status(504)
+        .json({ status: "error", message: "Request timeout" });
+    }
     if (error.response)
       return res.status(error.response.status).send(error.response.data);
     res
