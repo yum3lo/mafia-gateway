@@ -1,11 +1,12 @@
 import express from "express";
 import { proxyRequest } from "../utils/proxyRequest.js";
+import { flexibleAuth } from "../middleware/flexibleAuth.js";
 
 const router = express.Router();
 const GAME_SERVICE_URL = process.env.GAME_SERVICE_URL;
 
 // game control
-router.post("/create", (req, res) =>
+router.post("/create", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/create`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -13,11 +14,11 @@ router.post("/create", (req, res) =>
   })
 );
 
-router.get("/:id", (req, res) =>
+router.get("/:id", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`)
 );
 
-router.post("/join", (req, res) =>
+router.post("/join", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/join`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -25,7 +26,7 @@ router.post("/join", (req, res) =>
   })
 );
 
-router.post("/:id/leave", (req, res) =>
+router.post("/:id/leave", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/leave`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -33,7 +34,7 @@ router.post("/:id/leave", (req, res) =>
   })
 );
 
-router.post("/:id/start", (req, res) =>
+router.post("/:id/start", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,7 +42,7 @@ router.post("/:id/start", (req, res) =>
   })
 );
 
-router.patch("/:id/end", (req, res) =>
+router.patch("/:id/end", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/end`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -49,14 +50,14 @@ router.patch("/:id/end", (req, res) =>
   })
 );
 
-router.delete("/:id", (req, res) =>
+router.delete("/:id", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`, {
     method: "DELETE",
   })
 );
 
 // phase
-router.patch("/:id/phase", (req, res) =>
+router.patch("/:id/phase", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/phase`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -64,12 +65,12 @@ router.patch("/:id/phase", (req, res) =>
   })
 );
 
-router.get("/:id/phase", (req, res) =>
+router.get("/:id/phase", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/phase`)
 );
 
 // broadcast event
-router.post("/:id/broadcast", (req, res) =>
+router.post("/:id/broadcast", flexibleAuth, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/broadcast`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -78,14 +79,14 @@ router.post("/:id/broadcast", (req, res) =>
 );
 
 // player
-router.get("/:gameId/players/:userId", (req, res) =>
+router.get("/:gameId/players/:userId", flexibleAuth, (req, res) =>
   proxyRequest(
     res,
     `${GAME_SERVICE_URL}/games/${req.params.gameId}/players/${req.params.userId}`
   )
 );
 
-router.patch("/:gameId/players/:userId/status", (req, res) =>
+router.patch("/:gameId/players/:userId/status", flexibleAuth, (req, res) =>
   proxyRequest(
     res,
     `${GAME_SERVICE_URL}/games/${req.params.gameId}/players/${req.params.userId}/status`,
