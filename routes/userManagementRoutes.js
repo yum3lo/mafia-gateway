@@ -1,21 +1,10 @@
 import express from "express";
 import axios from "axios";
 import { proxyRequest } from "../utils/proxyRequest.js";
-import { authorize } from "../middleware/authorize.js";
+import { flexibleAuth } from "../middleware/flexibleAuth.js";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
-
-function flexibleAuth(req, res, next) {
-  // check if it's an internal service request
-  const internalKey = req.headers["x-internal-service"];
-  if (internalKey === process.env.INTERNAL_SERVICE_KEY) {
-    req.isInternalService = true;
-    return next();
-  }
-  
-  return authorize(req, res, next);
-}
 
 // unprotected routes
 router.post("/auth/register", (req, res) =>
