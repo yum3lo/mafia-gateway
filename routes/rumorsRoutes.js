@@ -18,24 +18,21 @@ router.all(/.*/, async (req, res) => {
   }
 
   try {
-    const subPath = req.url;
-    let forwardedPath = "/rumors" + subPath;
-    const url = base + forwardedPath;
+    let forwardedPath = req.originalUrl;
 
     console.log(
-      `[Gateway] Forwarding: ${req.method} ${req.originalUrl} -> ${url} (${
-        Date.now() - start
-      }ms)`
+      `[Gateway] Forwarding: ${req.method} ${
+        req.originalUrl
+      } -> ${base}${forwardedPath} (${Date.now() - start}ms)`
     );
 
     const headers = { ...req.headers };
     delete headers.host;
     delete headers["content-length"];
 
-    const axiosStart = Date.now();
     const axiosConfig = {
       method: req.method,
-      url,
+      url: base + forwardedPath,
       headers,
       validateStatus: () => true,
       timeout: 10000,
@@ -47,21 +44,11 @@ router.all(/.*/, async (req, res) => {
       req.method !== "DELETE"
     ) {
       axiosConfig.data = req.body;
-      console.log(
-        `[Gateway] Sending body:`,
-        JSON.stringify(req.body).length,
-        "bytes"
-      );
-      console.log(`[Gateway] Body:`, JSON.stringify(req.body));
+      console.log(`[Gateway] Sending body:`, JSON.stringify(req.body));
     }
 
-    console.log(`[Gateway] Making axios request...`);
     const response = await axios(axiosConfig);
-    console.log(
-      `[Gateway] Upstream responded: ${response.status} (${
-        Date.now() - axiosStart
-      }ms)`
-    );
+    console.log(`[Gateway] Upstream responded: ${response.status}`);
 
     res.status(response.status).send(response.data);
     console.log(`[Gateway] Total time: ${Date.now() - start}ms`);
