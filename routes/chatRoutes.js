@@ -8,11 +8,10 @@ const commBase = process.env.COMMUNICATION_SERVICE_URL;
 if (commBase) {
   // Proxy REST /chat (all methods)
   router.use(
-    "/chat",
+    "/",
     createProxyMiddleware({
       target: commBase,
       changeOrigin: true,
-      pathRewrite: { "^/chat": "/chat" },
       onProxyReq: (proxyReq, req, res) => {
         if (req.body && Object.keys(req.body).length) {
           const bodyData = JSON.stringify(req.body);
@@ -24,7 +23,6 @@ if (commBase) {
     })
   );
 
-  // Proxy socket.io WebSocket endpoint (path usually /socket.io)
   router.use(
     "/socket.io",
     createProxyMiddleware({
