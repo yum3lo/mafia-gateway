@@ -6,8 +6,7 @@ services:
     container_name: gateway
     ports:
       - "${GATEWAY_PORT}:3000"
-    image: 
-      ${DOCKER_USER}/mafia-gateway:${VERSION}
+    image: ${DOCKER_USER}/mafia-gateway:${VERSION}
     environment:
       USER_MANAGEMENT_URL: ${USER_MANAGEMENT_URL}
       GAME_SERVICE_URL: ${GAME_SERVICE_URL}
@@ -19,3 +18,9 @@ services:
       TOWN_SERVICE_URL: ${TOWN_SERVICE_URL}
       TASK_SERVICE_URL: ${TASK_SERVICE_URL}
       VOTING_SERVICE_URL: ${VOTING_SERVICE_URL}
+    networks:
+      - mafia_network
+
+networks:
+  mafia_network:
+    external: true
