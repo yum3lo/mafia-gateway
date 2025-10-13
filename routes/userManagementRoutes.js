@@ -2,6 +2,7 @@ import express from "express";
 import axios from "axios";
 import { proxyRequest } from "../utils/proxyRequest.js";
 import { flexibleAuth } from "../middleware/flexibleAuth.js";
+import { cache } from "../middleware/cache.js";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
@@ -45,7 +46,7 @@ router.post("/auth/validate", flexibleAuth, async (req, res) => {
 });
 
 // protected routes
-router.get("/users/:id", flexibleAuth, async (req, res) => {
+router.get("/users/:id", flexibleAuth, cache, async (req, res) => {
   try {
     const isInternal = req.headers["x-internal-service"] === process.env.INTERNAL_SERVICE_KEY;
     console.log(`[Gateway] GET /users/${req.params.id} - Internal: ${isInternal}`);
@@ -68,7 +69,7 @@ router.get("/users/:id", flexibleAuth, async (req, res) => {
   }
 });
 
-router.get("/users/:id/currency", flexibleAuth, async (req, res) => {
+router.get("/users/:id/currency", flexibleAuth, cache, async (req, res) => {
   try {
     const headers = { "Content-Type": "application/json" };
     

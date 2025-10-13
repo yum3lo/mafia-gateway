@@ -1,11 +1,12 @@
 import express from "express";
 import { proxyRequest } from "../utils/proxyRequest.js";
+import { cache } from "../middleware/cache.js";
 
 const router = express.Router();
 const CHARACTER_SERVICE_URL = process.env.CHARACTER_SERVICE_URL;
 
 // Get a character by user id
-router.get("/characters/:userId", (req, res) =>
+router.get("/characters/:userId", cache, (req, res) =>
     proxyRequest(res, `${CHARACTER_SERVICE_URL}/characters/${req.params.userId}`)
 );
 
@@ -29,7 +30,7 @@ router.post("/characters", (req, res) =>
 
 // --- Asset endpoints (inlined) ---
 // list all assets
-router.get("/assets", (req, res) =>
+router.get("/assets", cache, (req, res) =>
     proxyRequest(res, `${CHARACTER_SERVICE_URL}/assets`)
 );
 
@@ -45,7 +46,7 @@ router.get("/assets/:assetId", (req, res) =>
 
 // --- Inventory endpoints (inlined) ---
 // get inventory for user
-router.get("/inventory/:userId", (req, res) =>
+router.get("/inventory/:userId", cache, (req, res) =>
     proxyRequest(res, `${CHARACTER_SERVICE_URL}/inventory/${req.params.userId}`)
 );
 
