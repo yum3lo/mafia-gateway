@@ -1,6 +1,7 @@
 import express from "express";
 import { proxyRequest } from "../utils/proxyRequest.js";
 import { flexibleAuth } from "../middleware/flexibleAuth.js";
+import { cache } from "../middleware/cache.js";
 
 const router = express.Router();
 const GAME_SERVICE_URL = process.env.GAME_SERVICE_URL;
@@ -14,7 +15,7 @@ router.post("/create", flexibleAuth, (req, res) =>
   })
 );
 
-router.get("/:id", flexibleAuth, (req, res) =>
+router.get("/:id", flexibleAuth, cache, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`)
 );
 
@@ -65,7 +66,7 @@ router.patch("/:id/phase", flexibleAuth, (req, res) =>
   })
 );
 
-router.get("/:id/phase", flexibleAuth, (req, res) =>
+router.get("/:id/phase", flexibleAuth, cache, (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}/phase`)
 );
 

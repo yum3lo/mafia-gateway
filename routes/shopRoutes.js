@@ -1,12 +1,13 @@
 import express from "express";
 import { proxyRequest } from "../utils/proxyRequest.js";
+import { cache } from "../middleware/cache.js";
 
 const router = express.Router();
 const SHOP_SERVICE_URL = process.env.SHOP_SERVICE_URL;
 
 // --- Customization Shop ---
 // Get all items
-router.get("/items", (req, res) =>
+router.get("/items", cache, (req, res) =>
   proxyRequest(res, `${SHOP_SERVICE_URL}/items`)
 );
 

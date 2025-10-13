@@ -1,11 +1,12 @@
 import express from "express";
 import { proxyRequest } from "../utils/proxyRequest.js";
+import { cache } from "../middleware/cache.js";
 
 const router = express.Router();
 const TOWN_SERVICE_URL = process.env.TOWN_SERVICE_URL;
 
 // list locations
-router.get("/locations", (req, res) =>
+router.get("/locations", cache, (req, res) =>
     proxyRequest(res, `${TOWN_SERVICE_URL}/locations`)
 );
 
@@ -53,7 +54,7 @@ router.get("/movements/:userId", (req, res) =>
 );
 
 // location movements
-router.get("/locations/:locationId/movements", (req, res) =>
+router.get("/locations/:locationId/movements", cache, (req, res) =>
     proxyRequest(res, `${TOWN_SERVICE_URL}/locations/${req.params.locationId}/movements${req._parsedUrl.search || ''}`)
 );
 
