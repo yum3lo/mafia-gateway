@@ -6,6 +6,7 @@ import { Server as IOServer } from "socket.io";
 import { io as ClientIO } from "socket.io-client";
 
 import { authorize } from "./middleware/authorize.js";
+import { flexibleAuth } from "./middleware/flexibleAuth.js";
 import rumorsRoutes from "./routes/rumorsRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import userManagementRoutes from "./routes/userManagementRoutes.js";
@@ -34,13 +35,13 @@ app.get("/health", (req, res) => {
 
 app.use("/", userManagementRoutes); // register/login/validate
 
-app.use("/game", authorize, gameRoutes);
+app.use("/game", flexibleAuth, gameRoutes);
 app.use("/character", authorize, characterRoutes);
 app.use("/town", authorize, townRoutes);
 app.use("/rumors", authorize, rumorsRoutes);
 app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
-app.use("/roleplay", authorize, roleplayRoutes);
+app.use("/roleplay", flexibleAuth, roleplayRoutes);
 app.use("/shop", authorize, shopRoutes);
 app.use("/tasks", authorize, taskRoutes);
 app.use("/voting", authorize, votingRoutes);
