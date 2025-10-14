@@ -39,6 +39,9 @@ services:
       timeout: 3s
       retries: 5
 
+volumes:
+  redis_gateway_data:
+
 networks:
   mafia_network:
     external: true
