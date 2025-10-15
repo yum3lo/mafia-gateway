@@ -4,9 +4,18 @@ import { proxyRequest } from "../utils/proxyRequest.js";
 import { flexibleAuth } from "../middleware/flexibleAuth.js";
 import { cache } from "../middleware/cache.js";
 import { buildHeaders } from "../utils/buildHeaders.js";
+import redisClient from "../utils/redisClient.js";
+import crypto from "crypto";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
+
+// helps to create a cache key from token
+function getTokenCacheKey(token) {
+  // token gets hashed for security
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  return `auth:validate:${hash}`;
+}
 
 // unprotected routes
 router.post("/auth/register", (req, res) =>
@@ -27,11 +36,45 @@ router.post("/auth/login", (req, res) =>
 
 router.post("/auth/validate", flexibleAuth, async (req, res) => {
   try {
+    const { token } = req.body;
+    
+    if (!token) {
+      return res.status(400).json({
+        status: "error",
+        message: "Token is required"
+      });
+    }
+
+    // checking cache first
+    const cacheKey = getTokenCacheKey(token);
+    try {
+      const cachedData = await redisClient.get(cacheKey);
+      if (cachedData) {
+        console.log(`[Cache] HIT for token validation`);
+        return res.json(JSON.parse(cachedData));
+      }
+      console.log(`[Cache] MISS for token validation`);
+    } catch (cacheErr) {
+      console.error("Cache read error:", cacheErr);
+    }
+
+    // if not cached -> validating with user management service
     const response = await axios.post(
       `${USER_MANAGEMENT_URL}/auth/validate`,
       req.body,
       { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
     );
+
+    // caching the validation result, TTL (55 min) is less than token expiry (60 min)
+    // so cache expires before token
+    const TTL = 55 * 60;
+    try {
+      await redisClient.setEx(cacheKey, TTL, JSON.stringify(response.data));
+      console.log(`[Cache] Cached token validation for ${TTL}s`);
+    } catch (cacheErr) {
+      console.error("Cache write error:", cacheErr);
+    }
+
     res.json(response.data);
   } catch (error) {
     res.status(error.response?.status || 500).json(
