@@ -1,11 +1,12 @@
 import express from "express";
 import axios from "axios";
+import crypto from "crypto";
 import { proxyRequest } from "../utils/proxyRequest.js";
 import { flexibleAuth } from "../middleware/flexibleAuth.js";
 import { cache } from "../middleware/cache.js";
 import { buildHeaders } from "../utils/buildHeaders.js";
 import redisClient from "../utils/redisClient.js";
-import crypto from "crypto";
+import { invalidateCache } from "../utils/cacheInvalidation.js";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
@@ -125,6 +126,9 @@ router.patch("/users/:id/currency/global", flexibleAuth, async (req, res) => {
       req.body,
       { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
     );
+    // invalidating currency and user cache after update
+    await invalidateCache(`/users/${req.params.id}*`);
+    
     res.json(response.data);
   } catch (error) {
     res.status(error.response?.status || 500).json(
@@ -140,6 +144,9 @@ router.patch("/users/:id/currency/ingame", flexibleAuth, async (req, res) => {
       req.body,
       { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
     );
+
+    await invalidateCache(`/users/${req.params.id}*`);
+    
     res.json(response.data);
   } catch (error) {
     res.status(error.response?.status || 500).json(
@@ -154,6 +161,10 @@ router.delete("/users/:id", flexibleAuth, async (req, res) => {
       `${USER_MANAGEMENT_URL}/users/${req.params.id}`,
       { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
     );
+
+    await invalidateCache(`/users/${req.params.id}*`);
+    await invalidateCache(`/internal/users/bulk`);
+    
     res.json(response.data);
   } catch (error) {
     res.status(error.response?.status || 500).json(
