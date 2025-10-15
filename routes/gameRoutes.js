@@ -15,7 +15,7 @@ router.post("/create", (req, res) =>
   })
 );
 
-router.get("/:id", (req, res) =>
+router.get("/:id", cache('game'), (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`, {
     headers: buildHeaders(req)
   })
@@ -85,7 +85,7 @@ router.post("/:id/broadcast", (req, res) =>
 );
 
 // player
-router.get("/:gameId/players/:userId", (req, res) =>
+router.get("/:gameId/players/:userId", cache('game'), (req, res) =>
   proxyRequest(
     res,
     `${GAME_SERVICE_URL}/games/${req.params.gameId}/players/${req.params.userId}`,

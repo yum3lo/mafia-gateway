@@ -84,7 +84,7 @@ router.post("/auth/validate", flexibleAuth, async (req, res) => {
 });
 
 // protected routes
-router.get("/users/:id", flexibleAuth, cache, async (req, res) => {
+router.get("/users/:id", flexibleAuth, cache('user'), async (req, res) => {
   try {
     const isInternal = req.headers["x-internal-service"] === process.env.INTERNAL_SERVICE_KEY;
     console.log(`[Gateway] GET /users/${req.params.id} - Internal: ${isInternal}`);
@@ -104,7 +104,7 @@ router.get("/users/:id", flexibleAuth, cache, async (req, res) => {
   }
 });
 
-router.get("/users/:id/currency", flexibleAuth, cache, async (req, res) => {
+router.get("/users/:id/currency", flexibleAuth, cache('currency'), async (req, res) => {
   try {
     const response = await axios.get(
       `${USER_MANAGEMENT_URL}/users/${req.params.id}/currency`,
