@@ -17,6 +17,22 @@ router.post("/create", (req, res) =>
   })
 );
 
+router.get("/", async (req, res) => {
+  try {
+    const response = await axios.get(
+      `${GAME_SERVICE_URL}/games`,
+      { headers: buildHeaders(req) }
+    );
+    
+    res.status(response.status).json(response.data);
+  } catch (error) {
+    console.error(`[Gateway] Error listing games:`, error.response?.data || error.message);
+    res.status(error.response?.status || 500).json(
+      error.response?.data || { status: "error", message: "Server error" }
+    );
+  }
+});
+
 router.get("/:id", cache('game'), (req, res) =>
   proxyRequest(res, `${GAME_SERVICE_URL}/games/${req.params.id}`, {
     headers: buildHeaders(req)
@@ -39,6 +55,28 @@ router.post("/join", async (req, res) => {
     res.status(response.status).json(response.data);
   } catch (error) {
     console.error(`[Gateway] Error joining game:`, error.response?.data || error.message);
+    res.status(error.response?.status || 500).json(
+      error.response?.data || { status: "error", message: "Server error" }
+    );
+  }
+});
+
+router.post("/:gameId/join", async (req, res) => {
+  try {
+    const response = await axios.post(
+      `${GAME_SERVICE_URL}/games/${req.params.gameId}/join`,
+      req.body,
+      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
+    );
+    
+    if (response.data.gameId) {
+      await invalidateCache(`/game/${response.data.gameId}*`);
+      await invalidateCache(`/game/${response.data.gameId}`);
+    }
+    
+    res.status(response.status).json(response.data);
+  } catch (error) {
+    console.error(`[Gateway] Error joining game by ID:`, error.response?.data || error.message);
     res.status(error.response?.status || 500).json(
       error.response?.data || { status: "error", message: "Server error" }
     );
