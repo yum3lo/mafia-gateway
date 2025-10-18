@@ -1,4 +1,5 @@
 import redisClient from "../utils/redisClient.js";
+import logger from "../utils/logger.js";
 
 const TTL_CONFIG = {
   user: 300,           // 5 minutes - user data changes rarely
@@ -18,18 +19,18 @@ export function cache(ttlKey = 'default') {
     try {
       const cachedData = await redisClient.get(key);
       if (cachedData) {
-        console.log(`[Cache] HIT for ${key}`);
+        logger.info(`[Cache] HIT for ${key}`);
         return res.json(JSON.parse(cachedData));
       }
 
-      console.log(`[Cache] MISS for ${key}`);
+      logger.info(`[Cache] MISS for ${key}`);
       const originalJson = res.json.bind(res);
       res.json = (data) => {
         redisClient.setEx(key, ttl, JSON.stringify(data));
         return originalJson(data);
       };
     } catch (err) {
-      console.error("Cache middleware error:", err);
+      logger.error("Cache middleware error:", err);
     }
 
     next();

@@ -5,6 +5,7 @@ import http from "http";
 import { Server as IOServer } from "socket.io";
 import { io as ClientIO } from "socket.io-client";
 
+import logger from "./utils/logger.js";
 import { authorize } from "./middleware/authorize.js";
 import { flexibleAuth } from "./middleware/flexibleAuth.js";
 import rumorsRoutes from "./routes/rumorsRoutes.js";
@@ -25,7 +26,7 @@ app.use(express.json());
 const port = process.env.GATEWAY_PORT || 3000;
 
 app.use((req, res, next) => {
-  console.log(`[Gateway] ${req.method} ${req.path}`);
+  logger.debug(`[Gateway] ${req.method} ${req.path}`);
   next();
 });
 
@@ -47,6 +48,7 @@ app.use("/tasks", authorize, taskRoutes);
 app.use("/voting", authorize, votingRoutes);
 
 app.use((req, res) => {
+  logger.warn(`[Gateway] Route not found: ${req.method} ${req.path}`);
   res.status(404).json({
     status: "error",
     message: "Route not found",
@@ -62,22 +64,22 @@ const io = new IOServer(server, {
 const COMM_BASE = process.env.COMMUNICATION_SERVICE_URL;
 
 io.on("connection", (socket) => {
-  console.log(
-    `[Gateway] socket connected: ${socket.id}, query=${JSON.stringify(
+  logger.info(
+    `[Gateway] Socket connected: ${socket.id}, query=${JSON.stringify(
       socket.handshake.query
     )}`
   );
 
   if (!COMM_BASE) {
-    console.warn(
-      "[Gateway] COMMUNICATION_SERVICE_URL not set, disconnecting socket"
-    );
+    logger.error("[Gateway] COMMUNICATION_SERVICE_URL not set, disconnecting socket");
     socket.disconnect(true);
     return;
   }
 
   const qs = new URLSearchParams(socket.handshake.query).toString();
   const target = `${COMM_BASE.replace(/\/$/, "")}/socket.io/?${qs}`;
+
+  logger.debug(`[Gateway] Connecting socket ${socket.id} to remote: ${target}`);
 
   const remote = ClientIO(COMM_BASE, {
     path: "/socket.io",
@@ -86,52 +88,45 @@ io.on("connection", (socket) => {
   });
 
   socket.onAny((event, ...args) => {
+    logger.debug(`[Gateway] Socket ${socket.id} emitting event: ${event}`);
     remote.emit(event, ...args);
   });
 
   remote.onAny((event, ...args) => {
+    logger.debug(`[Gateway] Remote socket forwarding event to ${socket.id}: ${event}`);
     socket.emit(event, ...args);
   });
 
   const cleanup = () => {
     try {
       remote.disconnect();
-    } catch (e) {}
+      logger.debug(`[Gateway] Cleaned up remote connection for socket ${socket.id}`);
+    } catch (e) {
+      logger.error(`[Gateway] Error cleaning up remote connection: ${e.message}`);
+    }
   };
 
   socket.on("disconnect", (reason) => {
-    console.log(`[Gateway] local socket disconnected ${socket.id}: ${reason}`);
+    logger.info(`[Gateway] Local socket disconnected ${socket.id}: ${reason}`);
     cleanup();
   });
 
   remote.on("disconnect", (reason) => {
-    console.log(
-      `[Gateway] remote socket disconnected for ${socket.id}: ${reason}`
-    );
+    logger.info(`[Gateway] Remote socket disconnected for ${socket.id}: ${reason}`);
     socket.disconnect(true);
   });
 });
 
 server.listen(port, () => {
-  console.log(`[Gateway] Running on http://localhost:${port}`);
-  console.log(`[Gateway] COMMUNICATION_SERVICE_URL: ${COMM_BASE}`);
-  console.log(
-    `[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`
-  );
-  console.log(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
-  console.log(
-    `[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`
-  );
-  console.log(
-    `[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`
-  );
-  console.log(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
-  console.log(
-    `[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`
-  );
-  console.log(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
-  console.log(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
-  console.log(
-    `[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`
-  );
+  logger.info(`[Gateway] Running on http://localhost:${port}`);
+  logger.info(`[Gateway] COMMUNICATION_SERVICE_URL: ${COMM_BASE}`);
+  logger.info(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
+  logger.info(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
+  logger.info(`[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`);
+  logger.info(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
+  logger.info(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
+  logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
+  logger.info(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
+  logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
+  logger.info(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
 });
