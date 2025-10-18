@@ -1,4 +1,5 @@
 import fetch from "node-fetch";
+import logger from "../utils/logger.js";
 
 const DEFAULT_CONCURRENT_LIMIT = 20;
 const DEFAULT_REQUEST_TIMEOUT_MS = 1000;
@@ -15,7 +16,7 @@ export function setGatewayLimits({ concurrentLimit, timeoutMs } = {}) {
 }
 
 export async function proxyRequest(res, targetUrl, options = {}, serviceName = "service") {
-  console.log(`[Gateway] proxyRequest -> ${serviceName}: ${targetUrl}`);
+  logger.info(`[Gateway] proxyRequest -> ${serviceName}: ${targetUrl}`);
 
   let serviceKey = serviceName && String(serviceName).trim() ? String(serviceName).trim() : null;
   if (!serviceKey) {
@@ -29,13 +30,12 @@ export async function proxyRequest(res, targetUrl, options = {}, serviceName = "
 
   const current = concurrentCounts.get(serviceKey) || 0;
   if (current >= GLOBAL_CONCURRENT_LIMIT) {
-    console.warn(`[Gateway] concurrency limit reached for ${serviceKey} (${current} >= ${GLOBAL_CONCURRENT_LIMIT})`);
+    logger.warn(`[Gateway] concurrency limit reached for ${serviceKey} (${current} >= ${GLOBAL_CONCURRENT_LIMIT})`);
     return res.status(429).json({
       status: "error",
       message: "Too many concurrent requests to service",
     });
   }
-
 
   concurrentCounts.set(serviceKey, current + 1);
 
@@ -63,14 +63,14 @@ export async function proxyRequest(res, targetUrl, options = {}, serviceName = "
     }
   } catch (error) {
     if (error && (error.name === "AbortError" || error.type === "aborted")) {
-      console.error(`[Gateway] Request to ${serviceKey} timed out: ${targetUrl}`);
+      logger.error(`[Gateway] Request to ${serviceKey} timed out: ${targetUrl}`);
       return res.status(504).json({
         status: "error",
         message: "Service request timed out",
       });
     }
 
-    console.error(`[Gateway] Error proxying to ${serviceKey}:`, error && error.message ? error.message : error);
+    logger.error(`[Gateway] Error proxying to ${serviceKey}:`, error && error.message ? error.message : error);
     return res.status(503).json({
       status: "error",
       message: `${serviceKey} unavailable`,
