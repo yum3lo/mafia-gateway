@@ -1,42 +1,17 @@
 import express from "express";
 import { createProxyMiddleware } from "http-proxy-middleware";
+import "dotenv/config";
 import logger from "../utils/logger.js";
+import { proxyWithLoadBalancer } from "../utils/proxyRequestWithLB.js";
 
 const router = express.Router();
 
+const SERVICE_NAME = "communication_service";
+
+// WebSocket proxy - uses static URL for sticky sessions
 const commBase = process.env.COMMUNICATION_SERVICE_URL;
 
 if (commBase) {
-  router.use(
-    "/",
-    createProxyMiddleware({
-      target: commBase,
-      changeOrigin: true,
-      onProxyReq: (proxyReq, req, res) => {
-        logger.debug(
-          `[Gateway Chat] Proxying ${req.method} ${req.url} to ${commBase}`
-        );
-        if (req.body && Object.keys(req.body).length) {
-          const bodyData = JSON.stringify(req.body);
-          proxyReq.setHeader("Content-Type", "application/json");
-          proxyReq.setHeader("Content-Length", Buffer.byteLength(bodyData));
-          proxyReq.write(bodyData);
-        }
-      },
-      onProxyRes: (proxyRes, req, res) => {
-        logger.debug(
-          `[Gateway Chat] Response ${proxyRes.statusCode} for ${req.method} ${req.url}`
-        );
-      },
-      onError: (err, req, res) => {
-        logger.error(
-          `[Gateway Chat] Proxy error for ${req.method} ${req.url}:`,
-          err.message
-        );
-      },
-    })
-  );
-
   router.use(
     "/socket.io",
     createProxyMiddleware({
@@ -53,11 +28,61 @@ if (commBase) {
     })
   );
 
-  logger.info(`[Gateway Chat] Chat routes configured with target: ${commBase}`);
+  logger.info(
+    `[Gateway Chat] WebSocket routes configured with target: ${commBase}`
+  );
 } else {
   logger.warn(
-    "[Gateway Chat] COMMUNICATION_SERVICE_URL is not set; /chat and socket.io will not be proxied"
+    "[Gateway Chat] COMMUNICATION_SERVICE_URL is not set; socket.io will not be proxied"
   );
 }
+
+router.all(/.*/, async (req, res) => {
+  const start = Date.now();
+  logger.debug(`[Gateway Chat] ${req.method} ${req.originalUrl} - START`);
+
+  try {
+    let forwardedPath = req.originalUrl;
+
+    logger.debug(
+      `[Gateway Chat] Forwarding via Load Balancer: ${req.method} ${
+        req.originalUrl
+      } (${Date.now() - start}ms)`
+    );
+
+    const headers = { ...req.headers };
+    delete headers.host;
+    delete headers["content-length"];
+
+    const fetchOptions = {
+      method: req.method,
+      headers,
+    };
+
+    if (
+      req.method !== "GET" &&
+      req.method !== "HEAD" &&
+      req.method !== "DELETE"
+    ) {
+      fetchOptions.body = JSON.stringify(req.body);
+      logger.debug(`[Gateway Chat] Sending body:`, JSON.stringify(req.body));
+    }
+
+    return await proxyWithLoadBalancer(
+      res,
+      SERVICE_NAME,
+      forwardedPath,
+      fetchOptions
+    );
+  } catch (error) {
+    logger.error(
+      `[Gateway Chat] Error after ${Date.now() - start}ms:`,
+      error.message || error
+    );
+    return res
+      .status(502)
+      .json({ status: "error", message: "Upstream service error" });
+  }
+});
 
 export default router;
