@@ -11,6 +11,7 @@ import logger from "../utils/logger.js";
 
 const router = express.Router();
 const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
+const CHARACTER_SERVICE_URL = process.env.CHARACTER_SERVICE_URL;
 
 // helps to create a cache key from token
 function getTokenCacheKey(token) {
@@ -20,13 +21,56 @@ function getTokenCacheKey(token) {
 }
 
 // unprotected routes
-router.post("/auth/register", (req, res) => {
+router.post("/auth/register", async (req, res) => {
   logger.info(`[Gateway] POST /auth/register - email: ${req.body.email}, username: ${req.body.username}`);
-  return proxyRequest(res, `${USER_MANAGEMENT_URL}/auth/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req.body),
-  }, "user-management");
+  try {
+    const userResponse = await axios.post(
+      `${USER_MANAGEMENT_URL}/auth/register`,
+      req.body,
+      { headers: { "Content-Type": "application/json" } }
+    );
+
+    const data = userResponse.data;
+    if (data.status !== "success" || !data.userId) {
+      logger.warn(`[Gateway] User registration failed before character creation`);
+      return res.status(400).json(data);
+    }
+
+    const baseCharacter = {
+      userId: data.userId,
+      assets: {
+        hair: "black_straight",
+        coat: "red_jacket",
+        accessory: null,
+        face: "neutral",
+        pants: "blue_jeans"
+      },
+      slots: {
+        hair_accessory: null,
+        jewelry: null,
+        shoes: "sneakers"
+      },
+      currencyType: "global",
+      globalCurrency: 0,
+      currencySpent: 0
+    };
+
+    try {
+      const charRes = await axios.post(`${CHARACTER_SERVICE_URL}/characters`, baseCharacter, {
+        headers: { "Content-Type": "application/json" },
+      });
+      logger.info(`[Gateway] Default character created for ${data.userId}`);
+      data.character = charRes.data;
+    } catch (err) {
+      logger.error(`[Gateway] Failed to create character for ${data.userId}:`, err.message);
+      data.character = { status: "warning", message: "Character creation failed" };
+    }
+
+    res.json(data);
+  } catch (err) {
+    logger.error(`[Gateway] Error in registration chain:`, err.message);
+    res.status(err.response?.status || 500).json(err.response?.data || { status: "error", message: "Server error" });
+  }
 });
 
 router.post("/auth/login", (req, res) => {
