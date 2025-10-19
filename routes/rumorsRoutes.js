@@ -1,16 +1,17 @@
 import express from "express";
 import axios from "axios";
 import "dotenv/config";
+import logger from "../utils/logger.js";
 
 const router = express.Router();
 
 router.all(/.*/, async (req, res) => {
   const start = Date.now();
-  console.log(`[Gateway] ${req.method} ${req.originalUrl} - START`);
+  logger.debug(`[Gateway Rumors] ${req.method} ${req.originalUrl} - START`);
 
   const base = process.env.RUMORS_SERVICE_URL;
   if (!base) {
-    console.error("[Gateway] RUMORS_SERVICE_URL is not configured");
+    logger.error("[Gateway Rumors] RUMORS_SERVICE_URL is not configured");
     return res.status(503).json({
       status: "error",
       message: "Rumors service unavailable (no URL configured)",
@@ -20,8 +21,8 @@ router.all(/.*/, async (req, res) => {
   try {
     let forwardedPath = req.originalUrl;
 
-    console.log(
-      `[Gateway] Forwarding: ${req.method} ${
+    logger.debug(
+      `[Gateway Rumors] Forwarding: ${req.method} ${
         req.originalUrl
       } -> ${base}${forwardedPath} (${Date.now() - start}ms)`
     );
@@ -44,17 +45,21 @@ router.all(/.*/, async (req, res) => {
       req.method !== "DELETE"
     ) {
       axiosConfig.data = req.body;
-      console.log(`[Gateway] Sending body:`, JSON.stringify(req.body));
+      logger.debug(`[Gateway Rumors] Sending body:`, JSON.stringify(req.body));
     }
 
     const response = await axios(axiosConfig);
-    console.log(`[Gateway] Upstream responded: ${response.status}`);
+    logger.debug(`[Gateway Rumors] Upstream responded: ${response.status}`);
 
     res.status(response.status).send(response.data);
-    console.log(`[Gateway] Total time: ${Date.now() - start}ms`);
+    logger.info(
+      `[Gateway Rumors] ${req.method} ${req.originalUrl} - ${
+        response.status
+      } (${Date.now() - start}ms)`
+    );
   } catch (error) {
-    console.error(
-      `[Gateway] Error after ${Date.now() - start}ms:`,
+    logger.error(
+      `[Gateway Rumors] Error after ${Date.now() - start}ms:`,
       error.message || error
     );
     if (error.code === "ECONNABORTED") {
