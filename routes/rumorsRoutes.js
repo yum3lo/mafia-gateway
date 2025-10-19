@@ -1,7 +1,8 @@
 import express from "express";
-import axios from "axios";
+
 import "dotenv/config";
 import logger from "../utils/logger.js";
+import { proxyWithLoadBalancer } from "../utils/proxyRequestWithLB.js";
 
 const router = express.Router();
 
@@ -9,34 +10,24 @@ router.all(/.*/, async (req, res) => {
   const start = Date.now();
   logger.debug(`[Gateway Rumors] ${req.method} ${req.originalUrl} - START`);
 
-  const base = process.env.RUMORS_SERVICE_URL;
-  if (!base) {
-    logger.error("[Gateway Rumors] RUMORS_SERVICE_URL is not configured");
-    return res.status(503).json({
-      status: "error",
-      message: "Rumors service unavailable (no URL configured)",
-    });
-  }
+  const SERVICE_NAME = "rumor_service";
 
   try {
     let forwardedPath = req.originalUrl;
 
     logger.debug(
-      `[Gateway Rumors] Forwarding: ${req.method} ${
+      `[Gateway Rumors] Forwarding via Load Balancer: ${req.method} ${
         req.originalUrl
-      } -> ${base}${forwardedPath} (${Date.now() - start}ms)`
+      } (${Date.now() - start}ms)`
     );
 
     const headers = { ...req.headers };
     delete headers.host;
     delete headers["content-length"];
 
-    const axiosConfig = {
+    const fetchOptions = {
       method: req.method,
-      url: base + forwardedPath,
       headers,
-      validateStatus: () => true,
-      timeout: 10000,
     };
 
     if (
@@ -44,32 +35,22 @@ router.all(/.*/, async (req, res) => {
       req.method !== "HEAD" &&
       req.method !== "DELETE"
     ) {
-      axiosConfig.data = req.body;
+      fetchOptions.body = JSON.stringify(req.body);
       logger.debug(`[Gateway Rumors] Sending body:`, JSON.stringify(req.body));
     }
 
-    const response = await axios(axiosConfig);
-    logger.debug(`[Gateway Rumors] Upstream responded: ${response.status}`);
-
-    res.status(response.status).send(response.data);
-    logger.info(
-      `[Gateway Rumors] ${req.method} ${req.originalUrl} - ${
-        response.status
-      } (${Date.now() - start}ms)`
+    return await proxyWithLoadBalancer(
+      res,
+      SERVICE_NAME,
+      forwardedPath,
+      fetchOptions
     );
   } catch (error) {
     logger.error(
       `[Gateway Rumors] Error after ${Date.now() - start}ms:`,
       error.message || error
     );
-    if (error.code === "ECONNABORTED") {
-      return res
-        .status(504)
-        .json({ status: "error", message: "Request timeout" });
-    }
-    if (error.response)
-      return res.status(error.response.status).send(error.response.data);
-    res
+    return res
       .status(502)
       .json({ status: "error", message: "Upstream service error" });
   }
