@@ -1,7 +1,6 @@
 import express from "express";
-import axios from "axios";
 import crypto from "crypto";
-import { proxyRequest } from "../utils/proxyRequest.js";
+import { proxyWithLoadBalancer } from "../utils/proxyRequestWithLB.js";
 import { flexibleAuth } from "../middleware/flexibleAuth.js";
 import { cache } from "../middleware/cache.js";
 import { buildHeaders } from "../utils/buildHeaders.js";
@@ -10,8 +9,8 @@ import { invalidateCache } from "../utils/cacheInvalidation.js";
 import logger from "../utils/logger.js";
 
 const router = express.Router();
-const USER_MANAGEMENT_URL = process.env.USER_MANAGEMENT_URL;
 const CHARACTER_SERVICE_URL = process.env.CHARACTER_SERVICE_URL;
+const USER_SERVICE_NAME = "user_management_service";
 
 // helps to create a cache key from token
 function getTokenCacheKey(token) {
@@ -24,10 +23,16 @@ function getTokenCacheKey(token) {
 router.post("/auth/register", async (req, res) => {
   logger.info(`[Gateway] POST /auth/register - email: ${req.body.email}, username: ${req.body.username}`);
   try {
-    const userResponse = await axios.post(
-      `${USER_MANAGEMENT_URL}/auth/register`,
-      req.body,
-      { headers: { "Content-Type": "application/json" } }
+    const userResponse = await proxyWithLoadBalancer(
+      null,
+      USER_SERVICE_NAME,
+      "/auth/register",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req.body),
+        returnResponse: true
+      }
     );
 
     const data = userResponse.data;
@@ -56,9 +61,17 @@ router.post("/auth/register", async (req, res) => {
     };
 
     try {
-      const charRes = await axios.post(`${CHARACTER_SERVICE_URL}/characters`, baseCharacter, {
-        headers: { "Content-Type": "application/json" },
-      });
+      const charRes = await proxyWithLoadBalancer(
+        null,
+        "character_service",
+        "/characters",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(baseCharacter),
+          returnResponse: true
+        }
+      );
       logger.info(`[Gateway] Default character created for ${data.userId}`);
       data.character = charRes.data;
     } catch (err) {
@@ -75,11 +88,11 @@ router.post("/auth/register", async (req, res) => {
 
 router.post("/auth/login", (req, res) => {
   logger.info(`[Gateway] POST /auth/login - username: ${req.body.username}`);
-  return proxyRequest(res, `${USER_MANAGEMENT_URL}/auth/login`, {
+  return proxyWithLoadBalancer(res, USER_SERVICE_NAME, "/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req.body),
-  }, "user-management");
+  });
 });
 
 router.post("/auth/validate", flexibleAuth, async (req, res) => {
@@ -109,10 +122,16 @@ router.post("/auth/validate", flexibleAuth, async (req, res) => {
 
     // if not cached -> validating with user management service
     logger.debug(`[Gateway] Validating token with user management service`);
-    const response = await axios.post(
-      `${USER_MANAGEMENT_URL}/auth/validate`,
-      req.body,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
+    const response = await proxyWithLoadBalancer(
+      null,
+      USER_SERVICE_NAME,
+      "/auth/validate",
+      {
+        method: "POST",
+        headers: buildHeaders(req, { "Content-Type": "application/json" }),
+        body: JSON.stringify(req.body),
+        returnResponse: true
+      }
     );
 
     // caching the validation result, TTL (55 min) is less than token expiry (60 min)
@@ -135,124 +154,78 @@ router.post("/auth/validate", flexibleAuth, async (req, res) => {
 });
 
 // protected routes
-router.get("/users/:id", flexibleAuth, cache('user'), async (req, res) => {
-  try {
-    const isInternal = req.headers["x-internal-service"] === process.env.INTERNAL_SERVICE_KEY;
-    logger.debug(`[Gateway] GET /users/${req.params.id} - Internal: ${isInternal}`);
-    
-    const response = await axios.get(
-      `${USER_MANAGEMENT_URL}/users/${req.params.id}`,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
-    );
-    
-    logger.debug(`[Gateway] User fetched: ${req.params.id} (${response.data.username || 'unknown'})`);
-    res.json(response.data);
-  } catch (error) {
-    logger.error(`[Gateway] Error fetching user ${req.params.id}:`, error.message);
-    res.status(error.response?.status || 500).json(
-      error.response?.data || { status: "error", message: "Server error" }
-    );
-  }
+router.get("/users/:id", flexibleAuth, cache('user'), (req, res) => {
+  logger.debug(`[Gateway] GET /users/${req.params.id}`);
+  return proxyWithLoadBalancer(res, USER_SERVICE_NAME, `/users/${req.params.id}`, {
+    headers: buildHeaders(req, { "Content-Type": "application/json" })
+  });
 });
 
-router.get("/users/:id/currency", flexibleAuth, cache('currency'), async (req, res) => {
-  try {
-    logger.debug(`[Gateway] GET /users/${req.params.id}/currency`);
-    const response = await axios.get(
-      `${USER_MANAGEMENT_URL}/users/${req.params.id}/currency`,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
-    );
-    
-    logger.debug(`[Gateway] Currency fetched for ${req.params.id}: global=${response.data.globalCurrency}, in-game=${response.data.inGameCurrency}`);
-    res.json(response.data);
-  } catch (error) {
-    logger.error(`[Gateway] Error fetching currency for ${req.params.id}:`, error.message);
-    res.status(error.response?.status || 500).json(
-      error.response?.data || { status: "error", message: "Server error" }
-    );
-  }
+router.get("/users/:id/currency", flexibleAuth, cache('currency'), (req, res) => {
+  logger.debug(`[Gateway] GET /users/${req.params.id}/currency`);
+  return proxyWithLoadBalancer(res, USER_SERVICE_NAME, `/users/${req.params.id}/currency`, {
+    headers: buildHeaders(req, { "Content-Type": "application/json" })
+  });
 });
 
 router.patch("/users/:id/currency/global", flexibleAuth, async (req, res) => {
   try {
     logger.info(`[Gateway] PATCH /users/${req.params.id}/currency/global - operation: ${req.body.operation}, amount: ${req.body.amount}`);
-    const response = await axios.patch(
-      `${USER_MANAGEMENT_URL}/users/${req.params.id}/currency/global`,
-      req.body,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
-    );
+    
+    await proxyWithLoadBalancer(res, USER_SERVICE_NAME, `/users/${req.params.id}/currency/global`, {
+      method: "PATCH",
+      headers: buildHeaders(req, { "Content-Type": "application/json" }),
+      body: JSON.stringify(req.body)
+    });
     
     logger.info(`[Gateway] Global currency updated for ${req.params.id}`);
     await invalidateCache(`/users/${req.params.id}*`);
-    
-    res.json(response.data);
   } catch (error) {
     logger.error(`[Gateway] Error updating global currency for ${req.params.id}:`, error.message);
-    res.status(error.response?.status || 500).json(
-      error.response?.data || { status: "error", message: "Server error" }
-    );
   }
 });
 
 router.patch("/users/:id/currency/ingame", flexibleAuth, async (req, res) => {
   try {
     logger.info(`[Gateway] PATCH /users/${req.params.id}/currency/ingame - operation: ${req.body.operation}, amount: ${req.body.amount}`);
-    const response = await axios.patch(
-      `${USER_MANAGEMENT_URL}/users/${req.params.id}/currency/ingame`,
-      req.body,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
-    );
+    
+    await proxyWithLoadBalancer(res, USER_SERVICE_NAME, `/users/${req.params.id}/currency/ingame`, {
+      method: "PATCH",
+      headers: buildHeaders(req, { "Content-Type": "application/json" }),
+      body: JSON.stringify(req.body)
+    });
 
     logger.info(`[Gateway] In-game currency updated for ${req.params.id}`);
     await invalidateCache(`/users/${req.params.id}*`);
-    
-    res.json(response.data);
   } catch (error) {
     logger.error(`[Gateway] Error updating in-game currency for ${req.params.id}:`, error.message);
-    res.status(error.response?.status || 500).json(
-      error.response?.data || { status: "error", message: "Server error" }
-    );
   }
 });
 
 router.delete("/users/:id", flexibleAuth, async (req, res) => {
   try {
     logger.info(`[Gateway] DELETE /users/${req.params.id}`);
-    const response = await axios.delete(
-      `${USER_MANAGEMENT_URL}/users/${req.params.id}`,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
-    );
+    
+    await proxyWithLoadBalancer(res, USER_SERVICE_NAME, `/users/${req.params.id}`, {
+      method: "DELETE",
+      headers: buildHeaders(req, { "Content-Type": "application/json" })
+    });
 
     logger.info(`[Gateway] User ${req.params.id} deleted successfully`);
     await invalidateCache(`/users/${req.params.id}*`);
     await invalidateCache(`/internal/users/bulk`);
-    
-    res.json(response.data);
   } catch (error) {
     logger.error(`[Gateway] Error deleting user ${req.params.id}:`, error.message);
-    res.status(error.response?.status || 500).json(
-      error.response?.data || { status: "error", message: "Server error" }
-    );
   }
 });
 
-router.post("/internal/users/bulk", flexibleAuth, async (req, res) => {
-  try {
-    logger.debug(`[Gateway] POST /internal/users/bulk - requesting ${req.body.userIds?.length || 0} users`);
-    const response = await axios.post(
-      `${USER_MANAGEMENT_URL}/users/bulk`,
-      req.body,
-      { headers: buildHeaders(req, { "Content-Type": "application/json" }) }
-    );
-    
-    logger.debug(`[Gateway] Bulk users fetched: ${response.data.totalFound}/${response.data.totalRequested}`);
-    res.json(response.data);
-  } catch (error) {
-    logger.error(`[Gateway] Error fetching bulk users:`, error.message);
-    res.status(error.response?.status || 500).json(
-      error.response?.data || { status: "error", message: "Server error" }
-    );
-  }
+router.post("/internal/users/bulk", flexibleAuth, (req, res) => {
+  logger.debug(`[Gateway] POST /internal/users/bulk - requesting ${req.body.userIds?.length || 0} users`);
+  return proxyWithLoadBalancer(res, USER_SERVICE_NAME, "/users/bulk", {
+    method: "POST",
+    headers: buildHeaders(req, { "Content-Type": "application/json" }),
+    body: JSON.stringify(req.body)
+  });
 });
 
 export default router;

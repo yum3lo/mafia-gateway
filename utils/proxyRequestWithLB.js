@@ -106,16 +106,55 @@ export async function proxyWithLoadBalancer(
       `[Gateway Load Balancer] Routing ${serviceName}${path} -> ${instanceUrl}`
     );
 
-    return await proxyRequest(res, targetUrl, options, serviceName);
+    const axiosConfig = {
+      method: options.method || 'GET',
+      url: targetUrl,
+      headers: options.headers || {},
+      timeout: options.timeout || 30000,
+      validateStatus: (status) => status < 600
+    };
+
+    if (options.body) {
+      if (typeof options.body === 'string') {
+        axiosConfig.data = options.body;
+      } else {
+        axiosConfig.data = options.body;
+      }
+    }
+
+    const response = await axios(axiosConfig);
+
+    if (options.returnResponse) {
+      return response;
+    }
+
+    res.status(response.status).json(response.data);
   } catch (error) {
     logger.error(
       `[Gateway Load Balancer] Failed to route to ${serviceName}: ${error.message}`
     );
-    return res.status(503).json({
+    
+    if (error.response) {
+      if (options.returnResponse) {
+        throw error;
+      }
+      return res.status(error.response.status).json(error.response.data);
+    }
+    
+    const statusCode = 503;
+    const errorResponse = {
       status: "error",
       message: `Service ${serviceName} unavailable - no healthy instances`,
       error: error.message,
-    });
+    };
+
+    if (options.returnResponse) {
+      const err = new Error(errorResponse.message);
+      err.response = { status: statusCode, data: errorResponse };
+      throw err;
+    }
+
+    return res.status(statusCode).json(errorResponse);
   }
 }
 
