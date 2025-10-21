@@ -28,8 +28,13 @@ router.put("/characters/:userId", (req, res) => {
 
 // Create a character
 router.post("/characters", (req, res) => {
-    logger.info(`[Gateway] POST /character/characters`);
-    return proxyRequest(res, `${CHARACTER_SERVICE_URL}/characters`, {
+    const userId = req.user?.id;
+    if (!userId) {
+        logger.warn(`[Gateway] POST /character/characters - Missing user ID`);
+        return res.status(401).json({ error: "Unauthorized" });
+    }
+    logger.info(`[Gateway] POST /character/characters/${userId}`);
+    return proxyRequest(res, `${CHARACTER_SERVICE_URL}/characters/${userId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(req.body),

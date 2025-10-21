@@ -42,7 +42,7 @@ router.post("/locations/:locationId", (req, res) => {
 router.delete("/locations/:locationId", (req, res) => {
     logger.info(`[Gateway] DELETE /town/locations/${req.params.locationId}`);
     return proxyRequest(res, `${TOWN_SERVICE_URL}/locations/${req.params.locationId}`, {
-        method: "DELETE",
+        method: "DELETE"
     });
 });
 
@@ -62,8 +62,7 @@ router.get("/movements/:userId", (req, res) => {
     logger.info(`[Gateway] GET /town/movements/${req.params.userId}`);
     return proxyRequest(
         res,
-        `${TOWN_SERVICE_URL}/movements/${req.params.userId}${req._parsedUrl.search || ""
-        }`
+        `${TOWN_SERVICE_URL}/movements/${req.params.userId}${req._parsedUrl.search || ""}`
     );
 });
 
@@ -72,8 +71,7 @@ router.get("/locations/:locationId/movements", cache(), (req, res) => {
     logger.info(`[Gateway] GET /town/locations/${req.params.locationId}/movements`);
     return proxyRequest(
         res,
-        `${TOWN_SERVICE_URL}/locations/${req.params.locationId}/movements${req._parsedUrl.search || ""
-        }`
+        `${TOWN_SERVICE_URL}/locations/${req.params.locationId}/movements${req._parsedUrl.search || ""}`
     );
 });
 
