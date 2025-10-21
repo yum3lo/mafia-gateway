@@ -43,7 +43,7 @@ app.use("/rumors", authorize, rumorsRoutes);
 app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
 app.use("/roleplay", flexibleAuth, roleplayRoutes);
-app.use("/shop", authorize, shopRoutes);
+app.use("/shop", flexibleAuth, shopRoutes);
 app.use("/tasks", authorize, taskRoutes);
 app.use("/voting", authorize, votingRoutes);
 
