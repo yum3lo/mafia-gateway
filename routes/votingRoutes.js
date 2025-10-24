@@ -1,11 +1,8 @@
 import express from "express";
-import { createProxyMiddleware } from "http-proxy-middleware";
 import { proxyWithLoadBalancer } from "../utils/proxyRequestWithLB.js";
 import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
-
-const VOTING_SERVICE_URL = process.env.VOTING_SERVICE_URL || "";
 const VOTING_SERVICE_NAME = "voting-service";
 
 async function routeAuth(req, res, next) {
@@ -14,12 +11,7 @@ async function routeAuth(req, res, next) {
     const configuredKey = process.env.INTERNAL_SERVICE_KEY;
 
     if (incomingKey) {
-      if (configuredKey) {
-        if (incomingKey === configuredKey) {
-          req.isInternalService = true;
-          return next();
-        }
-      } else {
+      if (!configuredKey || incomingKey === configuredKey) {
         req.isInternalService = true;
         return next();
       }
@@ -50,26 +42,19 @@ const forwardInternalHeaderIfPresent = (headers, req) => {
   return headers;
 };
 
+// --- Round Routes ---
 router.post("/games/:gameId/rounds", (req, res) =>
   proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/rounds`, {
     method: "POST",
-    headers: forwardInternalHeaderIfPresent(
-      buildForwardHeaders(req, { "Content-Type": "application/json" }),
-      req
-    ),
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req, { "Content-Type": "application/json" }), req),
     body: JSON.stringify(req.body),
   })
 );
 
 router.get("/games/:gameId/rounds", (req, res) =>
-  proxyWithLoadBalancer(
-    res,
-    VOTING_SERVICE_NAME,
-    `/games/${req.params.gameId}/rounds${req._parsedUrl?.search || ""}`,
-    {
-      headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
-    }
-  )
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/rounds${req._parsedUrl?.search || ""}`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
+  })
 );
 
 router.get("/games/:gameId/rounds/active", (req, res) =>
@@ -79,25 +64,17 @@ router.get("/games/:gameId/rounds/active", (req, res) =>
 );
 
 router.patch("/games/:gameId/rounds/:roundId/close", (req, res) =>
-  proxyWithLoadBalancer(
-    res,
-    VOTING_SERVICE_NAME,
-    `/games/${req.params.gameId}/rounds/${req.params.roundId}/close`,
-    {
-      method: "PATCH",
-      headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req, { "Content-Type": "application/json" }), req),
-      body: JSON.stringify(req.body || {}),
-    }
-  )
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/rounds/${req.params.roundId}/close`, {
+    method: "PATCH",
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req, { "Content-Type": "application/json" }), req),
+    body: JSON.stringify(req.body || {}),
+  })
 );
 
 router.get("/games/:gameId/rounds/:roundId/results", (req, res) =>
-  proxyWithLoadBalancer(
-    res,
-    VOTING_SERVICE_NAME,
-    `/games/${req.params.gameId}/rounds/${req.params.roundId}/results`,
-    { headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req) }
-  )
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/rounds/${req.params.roundId}/results`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
+  })
 );
 
 router.get("/games/:gameId/rounds/logs", (req, res) =>
@@ -106,6 +83,7 @@ router.get("/games/:gameId/rounds/logs", (req, res) =>
   })
 );
 
+// --- Vote Routes ---
 router.post("/games/:gameId/votes", (req, res) =>
   proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/votes`, {
     method: "POST",
@@ -115,21 +93,15 @@ router.post("/games/:gameId/votes", (req, res) =>
 );
 
 router.get("/games/:gameId/votes", (req, res) =>
-  proxyWithLoadBalancer(
-    res,
-    VOTING_SERVICE_NAME,
-    `/games/${req.params.gameId}/votes${req._parsedUrl?.search || ""}`,
-    { headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req) }
-  )
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/votes${req._parsedUrl?.search || ""}`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
+  })
 );
 
 router.get("/games/:gameId/votes/:userId", (req, res) =>
-  proxyWithLoadBalancer(
-    res,
-    VOTING_SERVICE_NAME,
-    `/games/${req.params.gameId}/votes/${req.params.userId}${req._parsedUrl?.search || ""}`,
-    { headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req) }
-  )
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/games/${req.params.gameId}/votes/${req.params.userId}${req._parsedUrl?.search || ""}`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
+  })
 );
 
 router.delete("/games/:gameId/votes/:userId", (req, res) =>
@@ -139,40 +111,17 @@ router.delete("/games/:gameId/votes/:userId", (req, res) =>
   })
 );
 
-router.use(
-  "/games/:gameId/rounds/:roundId/stream",
-  createProxyMiddleware({
-    target: VOTING_SERVICE_URL,
-    changeOrigin: true,
-    logLevel: "warn",
-    selfHandleResponse: false,
-    ws: true,
-    onProxyReq: (proxyReq, req) => {
-      const incomingKey = req.headers["x-internal-service"];
-      if (incomingKey) {
-        proxyReq.setHeader("x-internal-service", incomingKey);
-      } else if (req.isInternalService && process.env.INTERNAL_SERVICE_KEY) {
-        proxyReq.setHeader("x-internal-service", process.env.INTERNAL_SERVICE_KEY);
-      }
-      proxyReq.removeHeader("host");
-    },
-    pathRewrite: (path, req) => {
-      return path.replace(/^\/voting/, "");
-    },
+// --- Service / Logs ---
+router.get("/status", (req, res) =>
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/status`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
   })
 );
 
-router.post("/games/:gameId/rounds/:roundId/publish", (req, res) =>
-  proxyWithLoadBalancer(
-    res,
-    VOTING_SERVICE_NAME,
-    `/games/${req.params.gameId}/rounds/${req.params.roundId}/publish`,
-    {
-      method: "POST",
-      headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req, { "Content-Type": "application/json" }), req),
-      body: JSON.stringify(req.body || {}),
-    }
-  )
+router.get("/logs/:logType", (req, res) =>
+  proxyWithLoadBalancer(res, VOTING_SERVICE_NAME, `/logs/${req.params.logType}`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
+  })
 );
 
 export default router;

@@ -1,10 +1,8 @@
 import express from "express";
-import { createProxyMiddleware } from "http-proxy-middleware";
 import { proxyWithLoadBalancer } from "../utils/proxyRequestWithLB.js";
 import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
-const TASK_SERVICE_URL = (process.env.TASK_SERVICE_URL || "").replace(/\/$/, "");
 const TASK_SERVICE_NAME = "task-service";
 
 async function routeAuth(req, res, next) {
@@ -13,12 +11,7 @@ async function routeAuth(req, res, next) {
     const configuredKey = process.env.INTERNAL_SERVICE_KEY;
 
     if (incomingKey) {
-      if (configuredKey) {
-        if (incomingKey === configuredKey) {
-          req.isInternalService = true;
-          return next();
-        }
-      } else {
+      if (!configuredKey || incomingKey === configuredKey) {
         req.isInternalService = true;
         return next();
       }
@@ -31,7 +24,6 @@ async function routeAuth(req, res, next) {
 }
 
 router.use(routeAuth);
-
 
 const jsonHeaders = (extra = {}) => ({
   "Content-Type": "application/json",
@@ -55,6 +47,7 @@ const forwardInternalHeaderIfPresent = (headers, req) => {
   return headers;
 };
 
+// --- Tasks CRUD ---
 router.post("/", (req, res) =>
   proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks`, {
     method: "POST",
@@ -75,7 +68,7 @@ router.get("/available", (req, res) =>
   })
 );
 
-router.get("/status-summary", (req, res) =>
+router.get("/status", (req, res) =>
   proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/status${req._parsedUrl?.search || ""}`, {
     headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
   })
@@ -102,6 +95,7 @@ router.delete("/:taskId", (req, res) =>
   })
 );
 
+// --- Assignments ---
 router.post("/assign", (req, res) =>
   proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/assign`, {
     method: "POST",
@@ -118,12 +112,13 @@ router.delete("/assign", (req, res) =>
   })
 );
 
-router.get("/:taskId/assignments", (req, res) =>
-  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/assignments${req._parsedUrl?.search || ""}`, {
+router.get("/:taskId/history/assignments", (req, res) =>
+  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/history/assignments${req._parsedUrl?.search || ""}`, {
     headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
   })
 );
 
+// --- Status & Completion ---
 router.patch("/:taskId/status", (req, res) =>
   proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/status`, {
     method: "PATCH",
@@ -140,38 +135,46 @@ router.post("/:taskId/complete", (req, res) =>
   })
 );
 
-router.get("/:taskId/completions", (req, res) =>
-  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/completions${req._parsedUrl?.search || ""}`, {
+router.get("/:taskId/history/completions", (req, res) =>
+  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/history/completions${req._parsedUrl?.search || ""}`, {
     headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
   })
 );
 
+router.post("/:taskId/verify", (req, res) =>
+  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/verify`, {
+    method: "POST",
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req, jsonHeaders()), req),
+    body: JSON.stringify(req.body || {}),
+  })
+);
+
+// --- Candidates ---
 router.get("/:taskId/candidates", (req, res) =>
   proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/${req.params.taskId}/candidates${req._parsedUrl?.search || ""}`, {
     headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
   })
 );
 
-router.use(
-  "/:taskId/stream",
-  createProxyMiddleware({
-    target: TASK_SERVICE_URL,
-    changeOrigin: true,
-    logLevel: "warn",
-    selfHandleResponse: false,
-    ws: true,
-    onProxyReq: (proxyReq, req) => {
-      const incomingKey = req.headers["x-internal-service"];
-      if (incomingKey) {
-        proxyReq.setHeader("x-internal-service", incomingKey);
-      } else if (req.isInternalService && process.env.INTERNAL_SERVICE_KEY) {
-        proxyReq.setHeader("x-internal-service", process.env.INTERNAL_SERVICE_KEY);
-      }
-      proxyReq.removeHeader("host");
-    },
-    pathRewrite: (path, req) => {
-      return path.replace(/^\/tasks/, "");
-    },
+// --- Auto-create tasks ---
+router.post("/auto-create", (req, res) =>
+  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/tasks/auto-create`, {
+    method: "POST",
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req, jsonHeaders()), req),
+    body: JSON.stringify(req.body || {}),
+  })
+);
+
+// --- Service health & logs ---
+router.get("/status", (req, res) =>
+  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/status${req._parsedUrl?.search || ""}`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
+  })
+);
+
+router.get("/logs/:log_type", (req, res) =>
+  proxyWithLoadBalancer(res, TASK_SERVICE_NAME, `/logs/${req.params.log_type}${req._parsedUrl?.search || ""}`, {
+    headers: forwardInternalHeaderIfPresent(buildForwardHeaders(req), req),
   })
 );
 
