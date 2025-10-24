@@ -28,8 +28,10 @@ router.post("/characters", async (req, res) => {
         logger.warn(`[Gateway] POST /character/characters - Missing user ID`);
         return res.status(401).json({ error: "Unauthorized" });
     }
-    logger.info(`[Gateway] POST /character/characters/${userId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/characters/${userId}`, {
+    const formattedUserId = userId.toString().match(/^user_\d+$/) ? userId : `user_${userId}`;
+
+    logger.info(`[Gateway] POST /character/characters/${formattedUserId}`);
+    return proxyWithLoadBalancer(res, "character_service", `/characters/${formattedUserId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(req.body),
