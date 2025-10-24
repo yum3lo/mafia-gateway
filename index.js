@@ -44,8 +44,8 @@ app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
 app.use("/roleplay", flexibleAuth, roleplayRoutes);
 app.use("/shop", flexibleAuth, shopRoutes);
-app.use("/tasks", authorize, taskRoutes);
-app.use("/voting", authorize, votingRoutes);
+app.use("/tasks", taskRoutes);
+app.use("/voting", votingRoutes);
 
 app.use((req, res) => {
   logger.warn(`[Gateway] Route not found: ${req.method} ${req.path}`);
@@ -55,7 +55,6 @@ app.use((req, res) => {
   });
 });
 
-// ---- Socket.IO proxying ----
 const server = http.createServer(app);
 const io = new IOServer(server, {
   path: "/socket.io",
