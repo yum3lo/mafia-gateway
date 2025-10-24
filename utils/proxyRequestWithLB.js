@@ -9,7 +9,23 @@ class LoadBalancer {
   constructor() {
     this.roundRobinIndex = {}; // serviceName -> currentIndex
     this.instanceCache = {}; // serviceName -> { instances: [], lastFetch: timestamp }
+    this.loadBalancerHealthData = {}; // serviceName -> instance metrics
     this.cacheTTL = 5000; // Cache instances for 5 seconds
+
+    // periodically refresh health metrics from service discovery
+    this.refreshHealthData();
+    setInterval(() => this.refreshHealthData(), 5000);
+  }
+
+  async refreshHealthData() {
+    try {
+      const response = await axios.get(`${SERVICE_DISCOVERY_URL}/health/statistics`);
+      const services = response.data.statistics?.services || {};
+      this.loadBalancerHealthData = services;
+      logger.debug(`[Load Balancer] Refreshed service health data`);
+    } catch (err) {
+      logger.warn(`[Load Balancer] Failed to refresh health data: ${err.message}`);
+    }
   }
 
   async getServiceInstances(serviceName) {
@@ -66,25 +82,38 @@ class LoadBalancer {
       throw new Error(`No healthy instances available for ${serviceName}`);
     }
 
-    // Initialize index for new services
-    if (!(serviceName in this.roundRobinIndex)) {
-      this.roundRobinIndex[serviceName] = 0;
+    // try to use health metrics for least-loaded routing
+    const serviceMetrics = this.loadBalancerHealthData[serviceName];
+    if (serviceMetrics) {
+      const instanceMetrics = instances.map((url) => {
+        const history = serviceMetrics.instances.find((i) => i.url === url);
+        return { url, activeRequests: history?.metrics?.activeRequests || 0 };
+      });
+
+      // pick the instance with lowest activeRequests
+      instanceMetrics.sort((a, b) => a.activeRequests - b.activeRequests);
+      const selected = instanceMetrics[0].url;
+
+      logger.debug(`[Load Balancer] Selected least-loaded instance for ${serviceName}: ${selected}`);
+      return selected;
     }
 
-    // Get current instance
-    const currentIndex = this.roundRobinIndex[serviceName];
-    const selectedInstance = instances[currentIndex];
+    // fallback to round-robin if metrics not available
+    if (!(serviceName in this.roundRobinIndex)) this.roundRobinIndex[serviceName] = 0;
+    const idx = this.roundRobinIndex[serviceName];
+    const selected = instances[idx];
+    this.roundRobinIndex[serviceName] = (idx + 1) % instances.length;
 
-    // Update index for next request (round-robin)
-    this.roundRobinIndex[serviceName] = (currentIndex + 1) % instances.length;
+    logger.debug(`[Load Balancer] Round-robin selected instance for ${serviceName}: ${selected}`);
+    return selected;
+  }
 
-    logger.debug(
-      `[Load Balancer] Selected instance ${currentIndex + 1}/${
-        instances.length
-      } for ${serviceName}: ${selectedInstance}`
-    );
-
-    return selectedInstance;
+  getLoadBalancerStats() {
+    return {
+      cachedServices: Object.keys(this.instanceCache).length,
+      roundRobinState: this.roundRobinIndex,
+      healthData: this.loadBalancerHealthData,
+    };
   }
 }
 
