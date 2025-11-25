@@ -7,7 +7,8 @@ import { io as ClientIO } from "socket.io-client";
 
 import logger from "./utils/logger.js";
 import { authorize } from "./middleware/authorize.js";
-import { flexibleAuth } from "./middleware/flexibleAuth.js";
+import brokerClient from "./utils/brokerClient.js";
+
 import rumorsRoutes from "./routes/rumorsRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import userManagementRoutes from "./routes/userManagementRoutes.js";
@@ -16,7 +17,6 @@ import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
 import roleplayRoutes from "./routes/roleplayRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
-import taskRoutes from "./routes/taskRoutes.js";
 import votingRoutes from "./routes/votingRoutes.js";
 
 const app = express();
@@ -36,16 +36,15 @@ app.get("/health", (req, res) => {
 
 app.use("/", userManagementRoutes); // register/login/validate
 
-app.use("/game", flexibleAuth, gameRoutes);
+app.use("/game", authorize, gameRoutes);
 app.use("/character", authorize, characterRoutes);
 app.use("/town", authorize, townRoutes);
 app.use("/rumors", authorize, rumorsRoutes);
 app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
-app.use("/roleplay", flexibleAuth, roleplayRoutes);
-app.use("/shop", flexibleAuth, shopRoutes);
-app.use("/tasks", taskRoutes);
-app.use("/voting", votingRoutes);
+app.use("/roleplay", authorize, roleplayRoutes);
+app.use("/shop", authorize, shopRoutes);
+app.use("/voting", authorize, votingRoutes);
 
 app.use((req, res) => {
   logger.warn(`[Gateway] Route not found: ${req.method} ${req.path}`);
@@ -116,16 +115,23 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, () => {
+server.listen(port, async () => {
   logger.info(`[Gateway] Running on http://localhost:${port}`);
-  logger.info(`[Gateway] COMMUNICATION_SERVICE_URL: ${COMM_BASE}`);
   logger.info(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
   logger.info(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
   logger.info(`[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`);
+  logger.info(`[Gateway] Communication Service URL: ${process.env.COMMUNICATION_SERVICE_URL}`);
   logger.info(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   logger.info(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
   logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
   logger.info(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
   logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
   logger.info(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
+
+  try {
+    await brokerClient.initialize();
+    logger.info(`[Gateway] Connected to Message Broker`);
+  } catch (err) {
+    logger.error(`[Gateway] Failed to connect to Broker: ${err.message}`);
+  }
 });

@@ -1,101 +1,142 @@
 import express from "express";
-import { proxyWithLoadBalancer } from "../utils/proxyRequestWithLB.js";
+import brokerClient from "../utils/brokerClient.js";
 import { cache } from "../middleware/cache.js";
+import { invalidateCache } from "../utils/cacheInvalidation.js";
 import logger from "../utils/logger.js";
 
 const router = express.Router();
+const CHARACTER_SERVICE_NAME = "character_service";
 
 // Get a character by user id
-router.get("/characters/:userId", cache(), async (req, res) => {
-    logger.info(`[Gateway] GET /character/characters/${req.params.userId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/characters/${req.params.userId}`);
+router.get("/characters/:userId", cache('character'), async (req, res) => {
+  logger.info(`[Gateway] GET /character/characters/${req.params.userId}`);
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "getCharacter", { 
+      userId: req.params.userId 
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(404).json({ status: "error", message: "Character not found" });
+  }
 });
 
 // Update a character
 router.put("/characters/:userId", async (req, res) => {
-    logger.info(`[Gateway] PUT /character/characters/${req.params.userId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/characters/${req.params.userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req.body),
+  logger.info(`[Gateway] PUT /character/characters/${req.params.userId}`);
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "updateCharacter", {
+      userId: req.params.userId,
+      ...req.body
     });
-});
-
-// Create a character
-router.post("/characters", async (req, res) => {
-    const userId = req.user?.id;
-    if (!userId) {
-        logger.warn(`[Gateway] POST /character/characters - Missing user ID`);
-        return res.status(401).json({ error: "Unauthorized" });
-    }
-    const formattedUserId = userId.toString().match(/^user_\d+$/) ? userId : `user_${userId}`;
-
-    logger.info(`[Gateway] POST /character/characters/${formattedUserId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/characters/${formattedUserId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req.body),
-    });
+    await invalidateCache(`/character/characters/${req.params.userId}`);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
 });
 
 // --- Asset endpoints (inlined) ---
 // list all assets
-router.get("/assets", cache(), async (req, res) => {
-    logger.info(`[Gateway] GET /character/assets`);
-    return proxyWithLoadBalancer(res, "character_service", "/assets");
+router.get("/assets", cache('default'), async (req, res) => {
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "listAssets", {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 // get assets for a specific user (must come before :assetId route)
 router.get("/assets/user/:userId", async (req, res) => {
-    logger.info(`[Gateway] GET /character/assets/user/${req.params.userId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/assets/user/${req.params.userId}`);
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "getUserAssets", {
+      userId: req.params.userId
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 // get asset by id (keep this after /assets/user/:userId)
 router.get("/assets/:assetId", async (req, res) => {
-    logger.info(`[Gateway] GET /character/assets/${req.params.assetId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/assets/${req.params.assetId}`);
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "getAsset", {
+      assetId: req.params.assetId
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(404).json(err);
+  }
 });
 
 // --- Inventory endpoints (inlined) ---
 // get inventory for user
-router.get("/inventory/:userId", cache(), async (req, res) => {
-    logger.info(`[Gateway] GET /character/inventory/${req.params.userId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/inventory/${req.params.userId}`);
+router.get("/inventory/:userId", cache('default'), async (req, res) => {
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "getInventory", {
+      userId: req.params.userId
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 // add item to inventory
 router.post("/inventory/:userId/items", async (req, res) => {
-    logger.info(`[Gateway] POST /character/inventory/${req.params.userId}/items - Adding item: ${req.body.name || 'unknown'}`);
-    return proxyWithLoadBalancer(res, "character_service", `/inventory/${req.params.userId}/items`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req.body),
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "addItem", {
+      userId: req.params.userId,
+      ...req.body
     });
+    await invalidateCache(`/character/inventory/${req.params.userId}`);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 // use item
 router.put("/inventory/:userId/items/:itemId/use", async (req, res) => {
-    logger.info(`[Gateway] PUT /character/inventory/${req.params.userId}/items/${req.params.itemId}/use`);
-    return proxyWithLoadBalancer(res, "character_service", `/inventory/${req.params.userId}/items/${req.params.itemId}/use`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req.body),
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "useItem", {
+      userId: req.params.userId,
+      itemId: req.params.itemId,
+      ...req.body
     });
+    await invalidateCache(`/character/inventory/${req.params.userId}`);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 // list items by type
 router.get("/inventory/:userId/items/type/:itemType", async (req, res) => {
-    logger.info(`[Gateway] GET /character/inventory/${req.params.userId}/items/type/${req.params.itemType}`);
-    return proxyWithLoadBalancer(res, "character_service", `/inventory/${req.params.userId}/items/type/${req.params.itemType}`);
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "getItemsByType", {
+      userId: req.params.userId,
+      itemType: req.params.itemType
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 // remove item
 router.delete("/inventory/:userId/items/:itemId", async (req, res) => {
-    logger.info(`[Gateway] DELETE /character/inventory/${req.params.userId}/items/${req.params.itemId}`);
-    return proxyWithLoadBalancer(res, "character_service", `/inventory/${req.params.userId}/items/${req.params.itemId}`, {
-        method: "DELETE"
+  try {
+    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "removeItem", {
+      userId: req.params.userId,
+      itemId: req.params.itemId
     });
+    await invalidateCache(`/character/inventory/${req.params.userId}`);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json(err);
+  }
 });
 
 export default router;
