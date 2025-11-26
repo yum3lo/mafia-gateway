@@ -12,7 +12,7 @@ const SHOP_SERVICE_NAME = "shop-service";
 router.post("/items/purchase", async (req, res) => {
   try {
     logger.info(`[Gateway] POST /shop/items/purchase - userId: ${req.body.userId}`);
-    const result = await brokerClient.sendRequest(SHOP_SERVICE_NAME, "purchaseItem", req.body);
+    const result = await brokerClient.sendRequest(SHOP_SERVICE_NAME, "purchaseCosmeticItem", req.body);
     res.status(result.status === "error" ? 400 : 200).json(result);
   } catch (error) {
     logger.error(`[Gateway] Error purchasing item:`, error.message);
@@ -31,56 +31,7 @@ router.get("/items", cache('shop'), async (req, res) => {
   }
 });
 
-// Create new item
-router.post("/items", async (req, res) => {
-  try {
-    logger.info(`[Gateway] POST /shop/items - Creating: ${req.body.name}`);
-    const result = await brokerClient.sendRequest(SHOP_SERVICE_NAME, "createItem", req.body);
-    res.status(result.status === "error" ? 400 : 201).json(result);
-  } catch (error) {
-    res.status(500).json({ status: "error", message: error.message });
-  }
-});
-
-// Update existing item
-router.put("/items/:itemId", async (req, res) => {
-  try {
-    logger.info(`[Gateway] PUT /shop/items/${req.params.itemId}`);
-    const result = await brokerClient.sendRequest(SHOP_SERVICE_NAME, "updateItem", {
-      itemId: req.params.itemId,
-      ...req.body
-    });
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({ status: "error", message: error.message });
-  }
-});
-
-// Delete item
-router.delete("/items/:itemId", async (req, res) => {
-  try {
-    logger.info(`[Gateway] DELETE /shop/items/${req.params.itemId}`);
-    const result = await brokerClient.sendRequest(SHOP_SERVICE_NAME, "deleteItem", {
-      itemId: req.params.itemId
-    });
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({ status: "error", message: error.message });
-  }
-});
-
 // --- Marketplace ---
-
-// Get shop items based on day and player roles
-router.post("/marketplace", async (req, res) => {
-  try {
-    logger.info(`[Gateway] POST /shop/marketplace`);
-    const result = await brokerClient.sendRequest(SHOP_SERVICE_NAME, "getMarketplaceItems", req.body);
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({ status: "error", message: error.message });
-  }
-});
 
 // Purchase item from marketplace
 router.post("/marketplace/purchase", async (req, res) => {
