@@ -83,20 +83,6 @@ router.get("/inventory/:userId", cache('default'), async (req, res) => {
   }
 });
 
-// add item to inventory
-router.post("/inventory/:userId/items", async (req, res) => {
-  try {
-    const result = await brokerClient.sendRequest(CHARACTER_SERVICE_NAME, "addItem", {
-      userId: req.params.userId,
-      ...req.body
-    });
-    await invalidateCache(`/character/inventory/${req.params.userId}`);
-    res.json(result);
-  } catch (err) {
-    res.status(500).json(err);
-  }
-});
-
 // use item
 router.put("/inventory/:userId/items/:itemId/use", async (req, res) => {
   try {

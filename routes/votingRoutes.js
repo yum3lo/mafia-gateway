@@ -1,7 +1,5 @@
 import express from "express";
 import brokerClient from "../utils/brokerClient.js";
-import { cache } from "../middleware/cache.js";
-import logger from "../utils/logger.js";
 
 const router = express.Router();
 const VOTING_SERVICE_NAME = "voting-service";
