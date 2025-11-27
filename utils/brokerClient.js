@@ -20,12 +20,20 @@ export class BrokerClient {
   async register() {
     try {
       await axios.post(`${this.brokerUrl}/services/register`, {
-        serviceName: this.serviceName,
+        name: this.serviceName, 
         metadata: { type: 'gateway' }
       });
+      logger.info(`[BrokerClient] Successfully registered with message broker`);
     } catch (error) {
-      if (error.response?.status !== 409) {
-        logger.error(`[BrokerClient] Registration failed: ${error.message}`);
+      if (error.response?.status === 409) {
+        logger.info(`[BrokerClient] Service already registered`);
+      } else {
+        logger.error(`[BrokerClient] Registration failed: ${error.message}`, {
+        status: error.response?.status,
+        responseData: error.response?.data,
+        requestData: { serviceName: this.serviceName, metadata: { type: 'gateway' } }
+      });
+        throw error;
       }
     }
   }

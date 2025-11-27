@@ -15,7 +15,7 @@ import userManagementRoutes from "./routes/userManagementRoutes.js";
 import gameRoutes from "./routes/gameRoutes.js";
 import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
-import roleplayRoutes from "./routes/roleplayRoutes.js";
+// import roleplayRoutes from "./routes/roleplayRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
 import votingRoutes from "./routes/votingRoutes.js";
 
@@ -42,7 +42,7 @@ app.use("/town", authorize, townRoutes);
 app.use("/rumors", authorize, rumorsRoutes);
 app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
-app.use("/roleplay", authorize, roleplayRoutes);
+// app.use("/roleplay", authorize, roleplayRoutes);
 app.use("/shop", authorize, shopRoutes);
 app.use("/voting", authorize, votingRoutes);
 
@@ -123,9 +123,9 @@ server.listen(port, async () => {
   logger.info(`[Gateway] Communication Service URL: ${process.env.COMMUNICATION_SERVICE_URL}`);
   logger.info(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   logger.info(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
-  logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
+  // logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
   logger.info(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
-  logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
+  // logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
   logger.info(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
 
   try {
@@ -135,3 +135,24 @@ server.listen(port, async () => {
     logger.error(`[Gateway] Failed to connect to Broker: ${err.message}`);
   }
 });
+
+process.on('uncaughtException', (error) => {
+  logger.error(`[Gateway] Uncaught Exception: ${error.message}`, error.stack);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  logger.error(`[Gateway] Unhandled Rejection at:`, promise, 'reason:', reason);
+});
+
+const shutdown = () => {
+  logger.info('[Gateway] Shutting down gracefully...');
+  server.close(() => {
+    logger.info('[Gateway] Server closed');
+    process.exit(0);
+  });
+};
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+export default app;
