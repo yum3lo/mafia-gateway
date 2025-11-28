@@ -20,7 +20,7 @@ function getTokenCacheKey(token) {
 router.post("/auth/register", async (req, res) => {
   try {
     const result = await brokerClient.sendRequest(USER_SERVICE_NAME, "register", req.body);
-    logger.debug(`[Gateway] User ${response.data.userId} registered successfully`);
+    logger.debug(`[Gateway] User ${result.userId} registered successfully`);
     res.status(result.status === "error" ? 400 : 200).json(result);
   } catch (err) {
     logger.error(`[Gateway] Error registering:`, err.message);
@@ -31,7 +31,7 @@ router.post("/auth/register", async (req, res) => {
 router.post("/auth/login", async (req, res) => {
   try {
     const result = await brokerClient.sendRequest(USER_SERVICE_NAME, "login", req.body);
-    logger.debug(`[Gateway] User ${response.data.userId} logged in successfully`);
+    logger.debug(`[Gateway] User ${result.userId} logged in successfully`);
     res.status(result.status === "error" ? 401 : 200).json(result);
   } catch (err) {
     logger.error(`[Gateway] Error logging:`, err.message);
@@ -64,10 +64,10 @@ router.post("/auth/validate", async (req, res) => {
       await redisClient.setEx(cacheKey, 3300, JSON.stringify(result));
     }
     
-    logger.debug(`[Gateway] Token validated successfully for user ${response.data.userId}`);
+    logger.debug(`[Gateway] Token validated successfully for user ${result.userId}`);
     res.json(result);
   } catch (err) {
-    logger.error(`[Gateway] Token validation failed:`, error.response?.data || error.message);
+    logger.error(`[Gateway] Token validation failed:`, err.result?.data || err.message);
     res.status(401).json({ status: "error", message: "Invalid token" });
   }
 });

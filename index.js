@@ -15,7 +15,6 @@ import userManagementRoutes from "./routes/userManagementRoutes.js";
 import gameRoutes from "./routes/gameRoutes.js";
 import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
-// import roleplayRoutes from "./routes/roleplayRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
 import votingRoutes from "./routes/votingRoutes.js";
 
@@ -43,7 +42,6 @@ app.use("/town", authorize, townRoutes);
 app.use("/rumors", authorize, rumorsRoutes);
 app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
-// app.use("/roleplay", authorize, roleplayRoutes);
 app.use("/shop", authorize, shopRoutes);
 app.use("/voting", authorize, votingRoutes);
 
@@ -124,16 +122,16 @@ server.listen(port, HOST, async () => {
   logger.info(`[Gateway] Communication Service URL: ${process.env.COMMUNICATION_SERVICE_URL}`);
   logger.info(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   logger.info(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
-  // logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
+  logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
   logger.info(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
-  // logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
+  logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
   logger.info(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
 
   try {
     await brokerClient.initialize();
-    logger.info(`[Gateway] Connected to Message Broker (registered as ${brokerClient.serviceName} -> ${brokerClient.serviceUrl})`);
+    logger.info(`[Gateway] Registered with Service Discovery as ${brokerClient.serviceName} (${brokerClient.serviceUrl})`);
   } catch (err) {
-    logger.error(`[Gateway] Failed to connect to Broker: ${err.message}`);
+    logger.error(`[Gateway] Failed to register with Service Discovery: ${err.message}`);
   }
 });
 
