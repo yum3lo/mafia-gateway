@@ -24,6 +24,7 @@ app.use(cors());
 app.use(express.json());
 
 const port = process.env.GATEWAY_PORT || 3000;
+const HOST = process.env.GATEWAY_HOST || "0.0.0.0";
 
 app.use((req, res, next) => {
   logger.debug(`[Gateway] ${req.method} ${req.path}`);
@@ -115,8 +116,8 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, async () => {
-  logger.info(`[Gateway] Running on http://localhost:${port}`);
+server.listen(port, HOST, async () => {
+  logger.info(`[Gateway] Running on http://${HOST}:${port}`);
   logger.info(`[Gateway] User Management URL: ${process.env.USER_MANAGEMENT_URL}`);
   logger.info(`[Gateway] Game Service URL: ${process.env.GAME_SERVICE_URL}`);
   logger.info(`[Gateway] Rumors Service URL: ${process.env.RUMORS_SERVICE_URL}`);
@@ -130,7 +131,7 @@ server.listen(port, async () => {
 
   try {
     await brokerClient.initialize();
-    logger.info(`[Gateway] Connected to Message Broker`);
+    logger.info(`[Gateway] Connected to Message Broker (registered as ${brokerClient.serviceName} -> ${brokerClient.serviceUrl})`);
   } catch (err) {
     logger.error(`[Gateway] Failed to connect to Broker: ${err.message}`);
   }
