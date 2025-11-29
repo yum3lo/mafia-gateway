@@ -15,7 +15,6 @@ import userManagementRoutes from "./routes/userManagementRoutes.js";
 import gameRoutes from "./routes/gameRoutes.js";
 import characterRoutes from "./routes/characterRoutes.js";
 import townRoutes from "./routes/townRoutes.js";
-// import roleplayRoutes from "./routes/roleplayRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
 import votingRoutes from "./routes/votingRoutes.js";
 
@@ -42,16 +41,26 @@ app.use("/town", authorize, townRoutes);
 app.use("/rumors", authorize, rumorsRoutes);
 app.use("/player-rumors", authorize, rumorsRoutes);
 app.use("/chat", authorize, chatRoutes);
-// app.use("/roleplay", authorize, roleplayRoutes);
 app.use("/shop", authorize, shopRoutes);
 app.use("/voting", authorize, votingRoutes);
 
-app.use((req, res) => {
-  logger.warn(`[Gateway] Route not found: ${req.method} ${req.path}`);
-  res.status(404).json({
-    status: "error",
-    message: "Route not found",
-  });
+app.use((req, res, next) => {
+  if (req.path === '/events') {
+    logger.debug('[Gateway] Received Webhook Event]');
+  } else {
+    logger.debug(`[Gateway] ${req.method} ${req.path}`);
+  }
+  next();
+});
+
+app.post('/events', async (req, res) => {
+  try {
+    await brokerClient.handleWebhookEntry(req.body);
+    res.status(200).json({ status: 'ok' });
+  } catch (error) {
+    logger.error('[Gateway] Webhook error: ', error);
+    res.status(500).json({ error: 'Processing failed' });
+  }
 });
 
 const server = http.createServer(app);
@@ -123,9 +132,9 @@ server.listen(port, async () => {
   logger.info(`[Gateway] Communication Service URL: ${process.env.COMMUNICATION_SERVICE_URL}`);
   logger.info(`[Gateway] Character Service URL: ${process.env.CHARACTER_SERVICE_URL}`);
   logger.info(`[Gateway] Town Service URL: ${process.env.TOWN_SERVICE_URL}`);
-  // logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
+  logger.info(`[Gateway] Roleplay Service URL: ${process.env.ROLEPLAY_SERVICE_URL}`);
   logger.info(`[Gateway] Shop Service URL: ${process.env.SHOP_SERVICE_URL}`);
-  // logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
+  logger.info(`[Gateway] Task Service URL: ${process.env.TASK_SERVICE_URL}`);
   logger.info(`[Gateway] Voting Service URL: ${process.env.VOTING_SERVICE_URL}`);
 
   try {

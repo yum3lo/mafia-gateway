@@ -3,97 +3,68 @@ import logger from "./logger.js";
 
 export class BrokerClient {
   constructor(config) {
-    this.serviceName = config.serviceName;
+    this.serviceName = config.serviceName || 'gateway';
+    this.serviceUrl = config.serviceUrl || 'http://gateway:3000';
     this.brokerUrl = config.brokerUrl || 'http://message_broker:5000';
+    this.sdUrl = 'http://service_discovery:8500';
     this.requestTimeout = config.requestTimeout || 10000;
     this.pendingRequests = new Map();
-    this.isPolling = false;
   }
 
   async initialize() {
     await this.register();
-    this.startPolling();
-    this.startHeartbeat();
-    logger.info(`[BrokerClient] Gateway initialized`);
+    logger.info(`[BrokerClient] Gateway initialized at ${this.serviceUrl}`);
   }
 
   async register() {
     try {
-      await axios.post(`${this.brokerUrl}/services/register`, {
-        name: this.serviceName, 
-        metadata: { type: 'gateway' }
+      await axios.post(`${this.sdUrl}/register`, {
+        name: this.serviceName,
+        url: this.serviceUrl,
+        topics: [this.serviceName]
       });
       logger.info(`[BrokerClient] Successfully registered with message broker`);
     } catch (error) {
-      if (error.response?.status === 409) {
-        logger.info(`[BrokerClient] Service already registered`);
-      } else {
-        logger.error(`[BrokerClient] Registration failed: ${error.message}`, {
-        status: error.response?.status,
-        responseData: error.response?.data,
-        requestData: { serviceName: this.serviceName, metadata: { type: 'gateway' } }
-      });
-        throw error;
+      if (error.response?.status !== 409) {
+        logger.error(`[BrokerClient] Registration failed: ${error.message}`);
       }
     }
   }
 
-  startHeartbeat() {
-    setInterval(async () => {
-      try {
-        await axios.post(`${this.brokerUrl}/services/${this.serviceName}/heartbeat`);
-      } catch (e) {
-        this.register().catch(() => {});
-      }
-    }, 60000);
-  }
+  // the broker pushes messages here (POST /events)
+  async handleWebhookEntry(payload) {
+    const msg = payload.message || payload; 
+    const { correlationId, data, error } = msg;
 
-  startPolling() {
-    if (this.isPolling) return;
-    this.isPolling = true;
-
-    const poll = async () => {
-      try {
-        const res = await axios.get(`${this.brokerUrl}/messages/receive/${this.serviceName}`);
-        if (res.status === 200 && res.data.message) {
-          this.handleMessage(res.data.message);
-        }
-      } catch (e) {
-        if (e.response?.status === 404) this.register();
-      }
-      setTimeout(poll, 500);
-    };
-    poll();
-  }
-
-  handleMessage(msgWrapper) {
-    const msg = msgWrapper.content;
-    if (msg.isResponse && msg.correlationId) {
-      const pending = this.pendingRequests.get(msg.correlationId);
+    // if a pending request with this id, it is a response
+    if (correlationId) {
+      const pending = this.pendingRequests.get(correlationId);
+      
       if (pending) {
         clearTimeout(pending.timeoutTimer);
-        if (msg.data && msg.data.status === 'error') {
-            pending.reject(msg.data); 
+        this.pendingRequests.delete(correlationId);
+        
+        if (error) {
+          pending.reject(new Error(error));
         } else {
-            pending.resolve(msg.data);
+          pending.resolve(data);
         }
-        this.pendingRequests.delete(msg.correlationId);
+        return { status: 'resolved' };
       }
     }
+
+    return { status: 'ignored' };
   }
 
   async sendRequest(targetService, action, data, timeout = 10000) {
     const correlationId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     
-    const message = {
+    const messagePayload = {
       from: this.serviceName,
-      to: targetService,
       action,
       data,
       timestamp: Date.now(),
-      correlationId,
-      replyTo: this.serviceName,
-      isResponse: false
+      correlationId
     };
 
     return new Promise((resolve, reject) => {
@@ -104,18 +75,21 @@ export class BrokerClient {
 
       this.pendingRequests.set(correlationId, { resolve, reject, timeoutTimer });
 
-      axios.post(`${this.brokerUrl}/messages/send`, { targetService, message })
-        .catch(err => {
-          clearTimeout(timeoutTimer);
-          this.pendingRequests.delete(correlationId);
-          reject({ status: 503, message: `Broker unavailable` });
-        });
+      axios.post(`${this.brokerUrl}/publish`, { 
+        topic: targetService, 
+        message: messagePayload 
+      }).catch(err => {
+        clearTimeout(timeoutTimer);
+        this.pendingRequests.delete(correlationId);
+        reject({ status: 503, message: `Broker unavailable: ${err.message}` });
+      });
     });
   }
 }
 
 export const brokerClient = new BrokerClient({
-  serviceName: 'api_gateway',
+  serviceName: 'gateway',
+  serviceUrl: process.env.GATEWAY_URL || 'http://gateway:3000', 
   brokerUrl: process.env.MESSAGE_BROKER_URL || 'http://message_broker:5000'
 });
 
