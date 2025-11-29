@@ -20,8 +20,14 @@ function getTokenCacheKey(token) {
 router.post("/auth/register", async (req, res) => {
   try {
     const result = await brokerClient.sendRequest(USER_SERVICE_NAME, "register", req.body);
+    
+    if (result.status === "error") {
+      logger.warn(`[Gateway] Registration failed: ${result.message}`);
+      return res.status(400).json(result);
+    }
+
     logger.debug(`[Gateway] User ${result.userId} registered successfully`);
-    res.status(result.status === "error" ? 400 : 200).json(result);
+    res.status(200).json(result);
   } catch (err) {
     logger.error(`[Gateway] Error registering:`, err.message);
     res.status(500).json({ status: "error", message: err.message });
@@ -31,8 +37,14 @@ router.post("/auth/register", async (req, res) => {
 router.post("/auth/login", async (req, res) => {
   try {
     const result = await brokerClient.sendRequest(USER_SERVICE_NAME, "login", req.body);
+    
+    if (result.status === "error") {
+      logger.warn(`[Gateway] Login failed: ${result.message}`);
+      return res.status(400).json(result);
+    }
+
     logger.debug(`[Gateway] User ${result.userId} logged in successfully`);
-    res.status(result.status === "error" ? 401 : 200).json(result);
+    res.status( 200).json(result);
   } catch (err) {
     logger.error(`[Gateway] Error logging:`, err.message);
     res.status(500).json({ status: "error", message: err.message });
@@ -75,7 +87,7 @@ router.post("/auth/validate", async (req, res) => {
 // protected routes
 router.get("/users/:id", authorize, cache('user'), async (req, res) => {
   try {
-    const result = await brokerClient.sendRequest(USER_SERVICE_NAME, "getUser", { userId: req.params.id });
+    const result = await brokerClient.sendRequest(USER_SERVICE_NAME, "getUserById", { userId: req.params.id });
     logger.debug(`[Gateway] User ${req.params.id} successfully`);
     res.json(result);
   } catch (err) {

@@ -47,7 +47,7 @@ app.use("/voting", authorize, votingRoutes);
 
 app.use((req, res, next) => {
   if (req.path === '/events') {
-    logger.debug('[Gateway] Received Webhook Event]');
+    logger.debug('[Gateway] Received Webhook Event');
   } else {
     logger.debug(`[Gateway] ${req.method} ${req.path}`);
   }

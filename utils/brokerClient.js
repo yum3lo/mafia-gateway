@@ -33,11 +33,15 @@ export class BrokerClient {
 
   // the broker pushes messages here (POST /events)
   async handleWebhookEntry(payload) {
-    const msg = payload.message || payload; 
-    const { correlationId, data, error } = msg;
+    const innerMessage = payload.message || {};
+    const msg = {
+      ...payload,
+      ...innerMessage
+    };
+    const { correlationId, data, error, topic } = msg;
 
     // if a pending request with this id, it is a response
-    if (correlationId) {
+    if (correlationId && this.pendingRequests.has(correlationId)) {
       const pending = this.pendingRequests.get(correlationId);
       
       if (pending) {
@@ -53,6 +57,28 @@ export class BrokerClient {
       }
     }
 
+    // for manual postman testing
+    if (topic === this.serviceName) {
+      logger.info(`[BrokerClient] Received manual response for ${correlationId}:`, JSON.stringify(data));
+      return { status: 'resolved_manual' };
+    }
+
+    // if has topic, forwarding it to the broker
+    if (topic && topic !== this.serviceName) {
+      logger.debug(`[BrokerClient] Forwarding event to topic: ${topic}`);
+      try {
+        await axios.post(`${this.brokerUrl}/publish`, { 
+          topic: topic, 
+          message: msg
+        });
+        return { status: 'forwarded' };
+      } catch (err) {
+        logger.error(`[BrokerClient] Failed to forward event: ${err.message}`);
+        return { status: 'forward_error', error: err.message };
+      }
+    }
+
+    logger.info(`[Gateway] Received direct payload: ${JSON.stringify(msg)}`);
     return { status: 'ignored' };
   }
 
