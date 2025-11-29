@@ -2,10 +2,10 @@ import axios from 'axios';
 import logger from "./logger.js";
 
 export class BrokerClient {
-  constructor(config = {}) {
+  constructor(config) {
     this.serviceName = config.serviceName || 'gateway';
     this.serviceUrl = config.serviceUrl || 'http://gateway:3000';
-    this.brokerUrl = config.brokerUrl || process.env.MESSAGE_BROKER_URL || 'http://message_broker:5000';
+    this.brokerUrl = config.brokerUrl || 'http://message_broker:5000';
     this.sdUrl = 'http://service_discovery:8500';
     this.requestTimeout = config.requestTimeout || 10000;
     this.pendingRequests = new Map();
@@ -13,7 +13,7 @@ export class BrokerClient {
 
   async initialize() {
     await this.register();
-    logger.info(`[BrokerClient] Gateway initialized (serviceName=${this.serviceName}, serviceUrl=${this.serviceUrl})`);
+    logger.info(`[BrokerClient] Gateway initialized at ${this.serviceUrl}`);
   }
 
   async register() {

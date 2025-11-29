@@ -45,12 +45,23 @@ app.use("/chat", authorize, chatRoutes);
 app.use("/shop", authorize, shopRoutes);
 app.use("/voting", authorize, votingRoutes);
 
-app.use((req, res) => {
-  logger.warn(`[Gateway] Route not found: ${req.method} ${req.path}`);
-  res.status(404).json({
-    status: "error",
-    message: "Route not found",
-  });
+app.use((req, res, next) => {
+  if (req.path === '/events') {
+    logger.debug('[Gateway] Received Webhook Event]');
+  } else {
+    logger.debug(`[Gateway] ${req.method} ${req.path}`);
+  }
+  next();
+});
+
+app.post('/events', async (req, res) => {
+  try {
+    await brokerClient.handleWebhookEntry(req.body);
+    res.status(200).json({ status: 'ok' });
+  } catch (error) {
+    logger.error('[Gateway] Webhook error: ', error);
+    res.status(500).json({ error: 'Processing failed' });
+  }
 });
 
 const server = http.createServer(app);
