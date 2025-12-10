@@ -18,29 +18,9 @@ services:
       TOWN_SERVICE_URL: ${TOWN_SERVICE_URL}
       TASK_SERVICE_URL: ${TASK_SERVICE_URL}
       VOTING_SERVICE_URL: ${VOTING_SERVICE_URL}
-      REDIS_GAME_HOST: ${REDIS_GAME_HOST}
-      REDIS_GAME_PORT: ${REDIS_GAME_PORT}
-    depends_on:
-      - redis_game
+      REDIS_NODES: "redis_shard_1:6379,redis_shard_2:6379,redis_shard_3:6379"
     networks:
       - mafia_network
-  
-  redis_game:
-    image: redis:7
-    container_name: gateway_cache
-    restart: always
-    ports:
-      - "6380:6379"
-    volumes:
-      - redis_gateway_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
-volumes:
-  redis_gateway_data:
 
 networks:
   mafia_network:
